@@ -10,6 +10,8 @@ You log overtime per incident. The tool combines it with your regular schedule a
 
 > This is a planning aid, not legal advice or an official timesheet. Read [Known limitations](#known-limitations) before you rely on its numbers.
 
+Licensed under the [EUPL v. 1.2](LICENSE). To report a security problem, see [SECURITY.md](SECURITY.md).
+
 ## Who it's for
 
 The tool is built for **IT professionals employed in the Czech Republic who handle security incidents**: incident responders at consulting firms and members of CSIRT or CIRT teams.
@@ -198,3 +200,28 @@ The tool is one HTML file with inline CSS and plain JavaScript, with no dependen
 `evaluate` and `checkPlan` work separately, `trial` on part of the timeline and `checkPlan` on all of it. Comparing them on random data is a good way to test changes.
 
 Dates use the computer's local time zone. Rest is measured in elapsed time, so daylight saving changes are included.
+
+The HTML file starts with a copyright and licence notice, with the SPDX identifier `EUPL-1.2`. The About page carries the full licence text, so that every copy of the file includes it. Keep both when you change the file.
+
+## Security
+
+The tool encrypts everything it stores. See [Encryption and passphrase](#encryption-and-passphrase) for how this works and what it does not protect against.
+
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md), and not in public issues.
+
+## Licence
+
+Copyright © 2026 Leonardo Mokarzel Falcon
+
+Licensed under the EUPL
+
+This project is licensed under the **European Union Public Licence v. 1.2** (SPDX: `EUPL-1.2`). The full text is in [LICENSE](LICENSE). The European Commission publishes official versions in all EU languages, including Czech, at [joinup.ec.europa.eu](https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12). All language versions are equally valid.
+
+In short (the licence text is what counts):
+
+- **You may** use the calculator for any purpose, at work too, and copy, change and share it.
+- **When you share it,** changed or not, keep the copyright and licence notices and include the licence. The HTML file already carries both, so sharing the unchanged file is enough. The source must also be available; the HTML file is its own source code.
+- **When you share a changed version,** mark it as changed with the date of the change, and share it under the EUPL. Article 5 also allows a later version of the EUPL. If you combine the calculator with code under a compatible licence listed in its appendix, such as the GPL, you may share the combination under that licence.
+- **No warranty.** The calculator is provided as is, with the limits on liability set out in Articles 7 and 8.
+
+Contributions to this repository are accepted under the same licence.
