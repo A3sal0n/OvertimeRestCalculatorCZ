@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overtime and rest calculator</title>
+<meta name="claude:search" content="An offline calculator that logs overtime hours per incident and checks them against daily rest, weekly rest, shift-length and overtime limits. It shows how many overtime hours you can still work, when you must stop, and when the daily, weekly and yearly counters reset. Timesheet checker, working-time compliance tool.">
+<style>
+:root{--bg:#fff;--ink:#111;--mut:#5b5f66;--line:#d9dbdf;--pan:#f3f4f6;--red:#e6261f;--blue:#0a5cff;--grn:#00a05a;--amb:#b97900;--rest:#e9ecef;--hd:#111;--hdi:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--ink:#eceef1;--mut:#9aa1ab;--line:#2a3039;--pan:#171b22;--red:#ff5a4f;--blue:#5b8dff;--grn:#2ec27e;--amb:#e0a526;--rest:#1f252e;--hd:#000;--hdi:#fff}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600}
+a{color:var(--blue)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+button{min-height:44px;padding:8px 16px;border-radius:6px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:600}
+button.sec{background:transparent;color:var(--ink)}
+button.link{border:0;background:none;color:var(--blue);padding:4px 6px;min-height:0;font-weight:600}
+button.danger{background:var(--red);border-color:var(--red);color:#fff}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--grn);font-weight:600}.bad{color:var(--red);font-weight:600}.amb{color:var(--amb)}
+.muted{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:640px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--hd);color:var(--hdi);border-bottom:8px solid var(--red)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;gap:8px 24px;padding-top:18px}
+header h1{font-size:clamp(24px,3.4vw,34px);font-weight:800;padding-bottom:10px;flex:1 1 280px}
+nav{display:flex;flex-wrap:wrap;gap:2px}
+nav a{color:#c9cdd3;text-decoration:none;padding:10px 14px;font-weight:600;border-radius:6px 6px 0 0;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+#banner{display:none;background:var(--amb);color:#000;padding:10px 16px;font-weight:600}
+main section{display:none;padding:24px 0 56px}
+main section.on{display:block}
+</style>
+<header><div class="wrap">
+<h1>Overtime &amp; rest calculator</h1>
+<nav id="nav">
+<a href="#dashboard">Dashboard</a><a href="#log">Log hours</a><a href="#incidents">Incidents</a><a href="#weekly">Weeks</a><a href="#settings">Settings</a><a href="#help">Rules</a>
+</nav></div></header>
+<div id="banner"></div>
+
+<main class="wrap">
+
+<style>
+.asof{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:18px}
+.asof div{flex:0 1 260px}
+#head{font-size:clamp(26px,3.6vw,44px);font-weight:800;line-height:1.08;margin:4px 0 6px}
+#head.no{color:var(--red)}#head.amb{color:var(--amb)}
+#sub{font-size:17px;color:var(--mut);margin-bottom:18px}
+.tl{position:relative;height:64px;background:var(--rest);border-radius:6px;margin:8px 0 4px;overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;display:block}
+.tl .reg{background:var(--ink)}.tl .ot{background:var(--blue)}.tl .ota{background:var(--amb)}
+.tl .win{background:repeating-linear-gradient(135deg,var(--grn) 0 8px,color-mix(in srgb,var(--grn) 70%,transparent) 8px 16px)}
+.tl .agr{opacity:.45}
+.tl .now{width:3px;background:var(--red);z-index:2}
+.tl .dayline{width:1px;background:var(--mut);opacity:.5}
+.tlx{position:relative;height:22px;font-size:13px;color:var(--mut)}
+.tlx span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:6px 0 26px}
+.key b{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.card{background:var(--pan);border-radius:8px;padding:16px 18px}
+.card dl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:6px 14px;margin:0}
+.card dt{color:var(--mut);font-size:15px}.card dd{margin:0;font-weight:600}
+.big{font-size:34px;font-weight:800;line-height:1}
+.bar{height:10px;background:var(--rest);border-radius:5px;overflow:hidden;margin:4px 0 2px}
+.bar i{display:block;height:100%;background:var(--blue)}
+.bar i.over{background:var(--red)}
+.blk{margin-top:28px}
+.wif{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:end}
+#wifOut{margin-top:12px;font-weight:600}
+</style>
+<section id="dashboard">
+<div class="asof">
+<div><label for="asof">Check as of</label><input type="datetime-local" id="asof" min="2000-01-01T00:00" max="2099-12-31T23:59"></div>
+<button class="sec" id="asofNow" type="button">Now</button>
+<span class="muted" id="asofNote">Leave empty for the current time. Pick a future time to plan ahead.</span>
+</div>
+<div id="head">…</div>
+<div id="sub"></div>
+<div class="tl" id="tl" aria-label="Timeline of work and rest around the check time"></div>
+<div class="tlx" id="tlx"></div>
+<div class="key"><span><b style="background:var(--ink)"></b>Regular shift</span><span><b style="background:var(--blue)"></b>Logged overtime</span><span><b style="background:var(--amb)"></b>Overtime with assumed start</span><span><b style="background:var(--grn)"></b>Overtime you may still work</span><span><b style="background:var(--grn);opacity:.45"></b>Only if you agree to it</span><span><b style="background:var(--rest)"></b>Rest</span><span><b style="background:var(--red)"></b>Check time</span></div>
+
+<div class="cards">
+<div class="card"><h3>Today / current shift</h3><dl id="cShift"></dl></div>
+<div class="card"><h3>This week</h3><dl id="cWeek"></dl></div>
+<div class="card"><h3>This year</h3><dl id="cYear"></dl></div>
+<div class="card"><h3>Incidents and log</h3><dl id="cInc"></dl></div>
+</div>
+
+<div class="blk">
+<h2>Next 7 days</h2>
+<p class="muted">Most overtime you could add around each day's regular shift, assuming no other extra work. Before <em>or</em> after, not both: they share the same limits. Ordered hours stop at the weekly and yearly limits; more is possible only if you agree to it.</p>
+<div class="scroll"><table class="stack" id="plan"><thead><tr><th>Day</th><th>Regular shift</th><th class="n">Overtime logged</th><th>Before the shift</th><th>After the shift / day off</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="blk">
+<h2>Check planned overtime</h2>
+<form class="wif" id="wif">
+<div><label for="wDate">Date</label><input type="date" id="wDate" min="2000-01-01" max="2099-12-31" required></div>
+<div><label for="wTime">Start time</label><input type="time" id="wTime" step="300" required></div>
+<div><label for="wHours">Hours</label><input type="number" id="wHours" min="0.25" max="24" step="0.25" required></div>
+<div><label for="wBasis">Basis</label><select id="wBasis"><option>Ordered</option><option>Agreed</option></select></div>
+<div><button type="submit">Check</button></div>
+</form>
+<div id="wifOut"></div>
+</div>
+</section>
+
+<style>
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;align-items:end;background:var(--pan);padding:16px;border-radius:8px;margin-bottom:22px}
+.form .wide{grid-column:span 2}
+@media(max-width:640px){.form .wide{grid-column:auto}}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.filters div{flex:0 1 240px}
+td .st{font-size:14px}
+tr.edit td{background:color-mix(in srgb,var(--blue) 10%,transparent)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;display:none;gap:12px;align-items:center;z-index:9;box-shadow:0 4px 20px #0004}
+#toast button{background:var(--bg);color:var(--ink);min-height:36px;padding:4px 12px}
+</style>
+<section id="log">
+<h2>Log hours</h2>
+<form class="form" id="lf">
+<div><label for="lInc">Incident</label><select id="lInc"></select></div>
+<div id="newIncBox" style="display:none" class="wide"><label for="lNewCode">New incident ID and name</label><div style="display:flex;gap:8px"><input id="lNewCode" placeholder="INC0012345"><input id="lNewName" placeholder="Short name"></div></div>
+<div><label for="lDate">Date</label><input type="date" id="lDate" min="2000-01-01" max="2099-12-31" required></div>
+<div><label for="lTime">Start time (optional)</label><input type="time" id="lTime" step="300"></div>
+<div><label for="lHours">Hours worked</label><input type="number" id="lHours" min="0.25" max="24" step="0.25" required></div>
+<div><label for="lBasis">Basis</label><select id="lBasis"><option>Ordered</option><option>Agreed</option></select></div>
+<div class="wide"><label for="lNotes">Notes</label><input id="lNotes" placeholder="What you did"></div>
+<div class="acts"><button type="submit" id="lSave">Add</button><button type="button" class="sec" id="lCancel" style="display:none">Cancel edit</button></div>
+</form>
+<p class="muted">No start time? The calculator assumes you started right after your regular shift that day (or at the day-off time on Settings), and stacks several such entries back to back. That is the best case — add the real time for late-night work.</p>
+<div class="filters">
+<div><label for="fInc">Show incident</label><select id="fInc"></select></div>
+<div><label for="fTxt">Search</label><input id="fTxt" placeholder="Notes, ID, name"></div>
+</div>
+<div class="scroll"><table class="stack" id="logT"><thead><tr><th>Start</th><th>Incident</th><th class="n">Hours</th><th>Basis</th><th>End</th><th class="n">Rest before</th><th class="n">Shift total</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="incidents">
+<h2>Incidents</h2>
+<form class="form" id="inf">
+<div><label for="iCode">Incident ID</label><input id="iCode" required placeholder="INC0012345"></div>
+<div class="wide"><label for="iName">Name</label><input id="iName" placeholder="Ransomware triage"></div>
+<div><label for="iCust">Customer</label><input id="iCust"></div>
+<div><button type="submit">Add incident</button></div>
+</form>
+<div class="filters"><div><label for="iShow">Show</label><select id="iShow"><option value="all">All</option><option value="Open">Open</option><option value="Closed">Closed</option></select></div></div>
+<div class="scroll"><table class="stack" id="incT"><thead><tr><th>ID</th><th>Name</th><th>Customer</th><th>Status</th><th>Closed on</th><th class="n">Total h</th><th class="n">This week</th><th>Last worked</th><th>Check</th><th></th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="weekly">
+<h2>Weeks (Monday 00:00 → Monday 00:00)</h2>
+<p class="muted">Future weeks assume only your regular schedule plus overtime already logged.</p>
+<div class="scroll"><table class="stack" id="wkT"><thead><tr><th>Week</th><th class="n">Regular h</th><th class="n">Overtime h</th><th class="n">Ordered h</th><th class="n">Ordered left</th><th class="n">Longest rest h</th><th class="n">Avg OT/week</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<style>
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:22px}
+.lim{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px 12px;align-items:center}
+.lim small{grid-column:1/-1;color:var(--mut);margin-top:-4px;font-size:13px}
+.lim label{margin:0;color:var(--ink);font-weight:500;font-size:15px}
+.sch{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) 68px;gap:8px;align-items:center}.sch input{padding-inline:7px}
+.chk{display:flex;gap:10px;align-items:flex-start}.chk input{width:22px;min-height:22px;margin-top:3px}
+textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
+</style>
+<section id="settings">
+<h2>Settings</h2>
+<div class="sgrid">
+<div class="card"><h3>Limits</h3><div class="lim" id="limits"></div>
+<div class="chk" style="margin-top:14px"><input type="checkbox" id="sSpill"><label for="sSpill" style="color:var(--ink);font-weight:500">Weekend rest may run on into Monday morning until your first shift<br><span class="muted">Off = strict: the 35 h block must fit inside Mon–Sun. Ask HR which one their system uses.</span></label></div>
+</div>
+<div class="card"><h3>Regular schedule</h3>
+<div style="margin-bottom:12px"><label for="sVer">Schedule to show and edit</label><select id="sVer"></select></div>
+<div class="sch" id="sched"></div>
+<p class="muted">Leave a day empty if you don't normally work it. An end earlier than the start means a night shift. Editing a schedule recalculates every week it covers.</p>
+<form id="svf" class="acts" style="align-items:end"><div style="flex:1 1 200px"><label for="sFrom">Hours changed? Add a schedule valid from</label><input type="date" id="sFrom" min="2000-01-01" max="2099-12-31" required></div><button type="submit" class="sec">Add schedule</button></form>
+<button type="button" class="link" id="sDel">Delete this schedule</button>
+<div class="lim" style="margin-top:10px"><label for="sOff">Assumed start for date-only entries on a day off</label><input type="time" id="sOff" step="300"></div>
+</div>
+<div class="card"><h3>Days off (holidays, vacation)</h3>
+<p class="muted">Czech public holidays are added automatically for every year. Remove one if you work that day; add its date again to bring it back.</p>
+<form id="dof" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:end">
+<div><label for="dDate">Date</label><input type="date" id="dDate" min="2000-01-01" max="2099-12-31" required></div>
+<div><label for="dTxt">Description</label><input id="dTxt" placeholder="Vacation"></div>
+<button type="submit">Add</button></form>
+<div class="scroll" style="max-height:320px;margin-top:10px"><table id="dofT"><tbody></tbody></table></div>
+</div>
+<div class="card"><h3>Your data</h3>
+<p class="muted">Everything is stored only in this browser, on this computer. Export a backup now and then — clearing browser data deletes it.</p>
+<div class="acts"><button type="button" id="exJson">Export backup</button><button type="button" class="sec" id="exCsv">Export entries as CSV</button><button type="button" class="sec" id="copyJson">Copy backup</button></div>
+<div style="margin-top:14px"><label for="imFile">Restore from a backup file</label><input type="file" id="imFile" accept=".json,application/json"></div>
+<div style="margin-top:10px"><label for="imTxt">…or paste backup text</label><textarea id="imTxt"></textarea><button type="button" class="sec" id="imGo" style="margin-top:8px">Restore pasted backup</button></div>
+<div style="margin-top:18px"><button type="button" class="danger" id="reset">Erase all data</button></div>
+</div>
+</div>
+</section>
+
+<style>#help p,#help li{max-width:75ch}#help li{margin-bottom:6px}</style>
+<section id="help">
+<h2>Rules this calculator checks</h2>
+<p>Defaults follow the Czech Labour Code (zákoník práce, 262/2006 Sb.) for an employee over 18. All numbers can be changed on Settings.</p>
+<ul>
+<li><b>Daily rest (§90):</b> at least 11 h of continuous rest within each 24 consecutive hours. The calculator measures the 24 h from the start of each shift, so a shift must end within 13 h of when it started.</li>
+<li><b>Shift length (§83):</b> no more than 12 h of work in one shift.</li>
+<li><b>Weekly rest (§92):</b> since 1 January 2024, 24 h attached to an unshortened 11 h daily rest — 35 h in one block — in every Mon–Sun week.</li>
+<li><b>Ordered overtime (§93(2)):</b> at most 8 h in any week and 150 h per calendar year. More only with your agreement (mark those entries "Agreed").</li>
+<li><b>All overtime (§93(4)):</b> on average no more than 8 h a week over a reference period of up to 26 weeks; shown as a rolling average and a 416 h yearly ceiling.</li>
+<li><b>Available hours</b> on the Dashboard respect all of these limits. Hours beyond the ordered limits are shown separately, as possible only if you agree.</li>
+<li><b>Over the limit:</b> a yearly limit flags the entries that go over it, in date order. The weekly limits flag every entry in the week.</li>
+</ul>
+<h2 style="margin-top:22px">How a "shift" is found</h2>
+<p>Work separated by less than the daily-rest minimum counts as one shift; a gap of 11 h or more starts a new one. That is why overtime late at night can make the next morning's regular shift illegal — the calculator flags that shift too.</p>
+<h2 style="margin-top:22px">Exceptions it does not apply</h2>
+<p>For overtime work and some other cases (§90(2)), and for emergencies (§90(3)), the employer may shorten daily rest to 8 h (6 h in emergencies) and weekly rest to 24 h, but the shortfall must be added to the next rest (for weekly rest: at least 70 h over two weeks). You can lower the limits on Settings if your employer applies these exceptions, but the calculator does not check the compensation.</p>
+<h2 style="margin-top:22px">Limits of the model</h2>
+<ul>
+<li>Weeks are fixed Monday to Sunday; your employer may define a different 7-day period.</li>
+<li>Entered hours are treated as one continuous stretch from the start time. Split a stretch with a long break into two entries.</li>
+<li>On-call time (pracovní pohotovost) without actual work is not working time; log only time you worked.</li>
+<li>Your employer's timesheet system may apply internal rules stricter than the law.</li>
+</ul>
+<p class="muted">Sources: portal.gov.cz — Pracovní doba a doba odpočinku; ppropo.mpsv.cz — VIII.8.1 Nepřetržitý denní odpočinek (§90) and VIII.8.2 Nepřetržitý odpočinek v týdnu (§92); businessinfo.cz — práce přesčas (§93). Not legal advice.</p>
+</section>
+</main>
+<div id="toast"><span id="toastTxt"></span><button type="button" id="toastBtn">Undo</button></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.tHead?t.tHead.rows[0].cells[i]?.textContent||'':''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const KEY='otcalc.v1', H=36e5, TOL=1000, EPS=1e-6;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const ts=(d,t)=>{const[y,m,dd]=d.split('-').map(Number);const[h,mi]=(t||'00:00').split(':').map(Number);return new Date(y,m-1,dd,h,mi).getTime()};
+const dstr=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const tstr=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const addD=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
+const day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const wk0=t=>{const d=new Date(day0(t));d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime()};
+const fD=t=>{const d=new Date(t);return WD[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()};
+const fDs=t=>{const d=new Date(t);return WD[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'};
+const fDT=t=>fDs(t)+' '+tstr(t);
+const fH=h=>(Math.round(h*100)/100).toLocaleString('en-GB',{maximumFractionDigits:2});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const AVG=8; // §93(4) average, hours per week
+const okDate=s=>/^20\d\d-\d\d-\d\d$/.test(s); // 2000–2099: a half-typed year must never reach the timeline
+const okTime=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const holCache=new Map();
+function holidays(y){ // Czech public holidays of one year: date -> name
+  if(holCache.has(y))return holCache.get(y);
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+  const easter=new Date(y,Math.floor(n/31)-1,n%31+1).getTime();
+  const M=new Map([[y+'-01-01','New Year / Restoration Day'],[dstr(addD(easter,-2)),'Good Friday'],[dstr(addD(easter,1)),'Easter Monday'],[y+'-05-01','Labour Day'],[y+'-05-08','Liberation Day'],[y+'-07-05','Cyril and Methodius'],[y+'-07-06','Jan Hus'],[y+'-09-28','Czech Statehood Day'],[y+'-10-28','Independent Czechoslovak State Day'],[y+'-11-17','Freedom and Democracy Day'],[y+'-12-24','Christmas Eve (Štědrý den)'],[y+'-12-25','Christmas Day'],[y+'-12-26','St Stephen\'s Day']]);
+  holCache.set(y,M);return M;
+}
+const holName=d=>holidays(+d.slice(0,4)).get(d);
+const LIMITS=[['minRest','Minimum continuous daily rest (h)','§90: 11 h within 24 h'],['maxShift','Maximum shift length (h)','§83: 12 h'],['minWeekRest','Minimum continuous weekly rest (h)','§92: 24 h + 11 h = 35 h'],['ordWeek','Ordered overtime per week (h)','§93(2): 8 h'],['ordYear','Ordered overtime per year (h)','§93(2): 150 h'],['totYear','All overtime per year (h)','§93(4): 8 h × 52 weeks'],['roll','Reference period for the average (weeks)','§93(4): up to 26']];
+const defaults=()=>({v:2,settings:{minRest:11,maxShift:12,minWeekRest:35,ordWeek:8,ordYear:150,totYear:416,roll:26,spill:false,offStart:'09:00',
+  scheds:[{from:'',days:[0,1,2,3,4,5,6].map(i=>i<5?{s:'09:00',e:'17:30',b:30}:{s:'',e:'',b:0})}],daysOff:[],holOff:[]},incidents:[],entries:[]});
+
+/* Turns saved or imported data into a complete, safe state. Throws if it is not a usable backup. */
+const str=v=>v==null?'':String(v);
+const num=(v,d)=>{v=typeof v==='string'?parseFloat(v):v;return Number.isFinite(v)&&v>=0?v:d};
+const limit=(k,v,d)=>{v=num(v,d);return k==='roll'?Math.min(52,Math.max(1,Math.round(v))):v};
+function normalize(o){
+  if(!o||!o.settings||typeof o.settings!=='object'||!Array.isArray(o.entries))throw new Error('Not a backup');
+  const p=o.settings, st=defaults().settings;
+  for(const [k] of LIMITS)st[k]=limit(k,p[k],st[k]);
+  st.spill=!!p.spill; if(okTime(p.offStart))st.offStart=p.offStart;
+  const days=a=>{if(!Array.isArray(a)||a.length!==7)throw new Error('No schedule');return a.map(x=>({s:okTime(x.s)?x.s:'',e:okTime(x.e)?x.e:'',b:num(x.b,0)}))};
+  // version 1 had a single schedule
+  const list=Array.isArray(p.scheds)&&p.scheds.length?p.scheds.map(x=>({from:okDate(x.from)?x.from:'',days:days(x.days)})):[{from:'',days:days(p.sched)}];
+  list.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0); list[0].from='';
+  st.scheds=list.filter((x,i)=>!i||x.from!==list[i-1].from);
+  const off=(Array.isArray(p.daysOff)?p.daysOff:[]).filter(x=>x&&okDate(x.d)).map(x=>({d:x.d,t:str(x.t)}));
+  if(Array.isArray(p.holOff))st.holOff=p.holOff.filter(okDate);
+  // version 1 stored its holidays (24.12.2026–26.12.2027) in daysOff: a missing one was removed by the user
+  else if(Array.isArray(p.daysOff))st.holOff=[...holidays(2026).keys(),...holidays(2027).keys()].filter(d=>d>='2026-12-24'&&!off.some(x=>x.d===d));
+  st.daysOff=off.filter(x=>!holName(x.d));
+  const ids=new Set(), id=v=>{v=str(v);if(!v||ids.has(v))v=uid();ids.add(v);return v};
+  const obj=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object');
+  return {v:2,settings:st,
+    incidents:obj(o.incidents).map(i=>({id:id(i.id),code:str(i.code),name:str(i.name),customer:str(i.customer),status:i.status==='Closed'?'Closed':'Open',closed:okDate(i.closed)?i.closed:''})),
+    entries:obj(o.entries).map(e=>({id:id(e.id),inc:str(e.inc),date:str(e.date),time:okTime(e.time)?e.time:'',hours:num(e.hours,0),basis:e.basis==='Agreed'?'Agreed':'Ordered',notes:str(e.notes),created:num(e.created,0)}))};
+}
+
+let S, canSave=true, unreadable=false;
+try{const raw=localStorage.getItem(KEY);if(raw)try{S=normalize(JSON.parse(raw))}catch(e){unreadable=true;localStorage.setItem(KEY+'.broken',raw)}}catch(e){canSave=false}
+if(!S)S=defaults();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}banner()};
+const banner=()=>{const b=$('#banner');b.style.display=canSave&&!unreadable?'none':'block';b.textContent=!canSave?'This browser is not letting the page save data. Use Settings → Export backup before you close it.':'The saved data could not be read, so the calculator started empty. The old data is kept in this browser under '+KEY+'.broken. You can restore a backup on Settings.'};
+
+/* ---------- engine ---------- */
+const schedAt=ds=>{const a=S.settings.scheds;let i=a.length-1;while(i>0&&a[i].from>ds)i--;return a[i]};
+function build(extra,at){
+  const st=S.settings, E=S.entries.concat(extra||[]);
+  let lo=day0(Date.now()), hi=lo;
+  const a=asOf(); lo=Math.min(lo,day0(a)); hi=Math.max(hi,day0(a)); if(at){lo=Math.min(lo,day0(at));hi=Math.max(hi,day0(at))}
+  for(const e of E){if(!okDate(e.date))continue;const t=ts(e.date);if(t<lo)lo=t;if(t>hi)hi=t}
+  lo=wk0(addD(lo,-14)); hi=addD(wk0(addD(hi,63)),7);
+  const off=new Set(st.daysOff.map(x=>x.d)), work=new Set(st.holOff), blocks=[], regDay={};
+  for(let d=lo;d<hi;d=addD(d,1)){
+    const ds=dstr(d), sc=schedAt(ds).days[(new Date(d).getDay()+6)%7];
+    if(!sc.s||!sc.e||off.has(ds)||(holName(ds)&&!work.has(ds)))continue;
+    const s=ts(ds,sc.s); let e=ts(ds,sc.e); if(e<=s)e=addD(e,1);
+    const b={type:'reg',start:s,end:e,hours:Math.max(0,(e-s)/H-(+sc.b||0)/60),date:ds};
+    blocks.push(b); regDay[ds]=b;
+  }
+  const stack={}, byId={};
+  for(const e of E){
+    if(!okDate(e.date)||!(+e.hours>0))continue;
+    let s,assumed=false;
+    if(e.time)s=ts(e.date,e.time);
+    else{assumed=true;const r=regDay[e.date];s=(r?r.end:ts(e.date,st.offStart||'09:00'))+(stack[e.date]||0)*H;stack[e.date]=(stack[e.date]||0)+(+e.hours)}
+    const b={type:'ot',start:s,end:s+e.hours*H,hours:+e.hours,entry:e,assumed,date:e.date};
+    blocks.push(b); byId[e.id]=b;
+  }
+  blocks.sort((x,y)=>x.start-y.start||(x.type==='reg'?-1:1));
+  const shifts=[]; let maxEnd=-Infinity, sh=null;
+  for(const b of blocks){
+    const gap=b.start-maxEnd;
+    b.overlap=gap<-TOL;
+    b.rest=maxEnd===-Infinity?Infinity:Math.max(0,gap)/H;
+    if(!b.overlap&&gap>=st.minRest*H-TOL){sh={start:b.start,end:b.end,hours:0,blocks:[]};shifts.push(sh)}
+    sh.hours+=b.hours; sh.blocks.push(b); sh.end=Math.max(sh.end,b.end);
+    b.shift=sh; b.shiftHours=sh.hours; b.span=(b.end-sh.start)/H;
+    maxEnd=Math.max(maxEnd,b.end);
+  }
+  const busy=[];
+  for(const b of blocks){const l=busy[busy.length-1];if(l&&b.start<=l.e+TOL)l.e=Math.max(l.e,b.end);else busy.push({s:b.start,e:b.end})}
+  const gaps=[]; let prev=-Infinity;
+  for(const x of busy){gaps.push([prev,x.s]);prev=x.e} gaps.push([prev,Infinity]);
+  const weeks=new Map(); let g0=0;
+  for(let w=lo;w<hi;w=addD(w,7)){
+    const w7=addD(w,7), w14=addD(w,14); let longest=0, qual=0;
+    while(g0<gaps.length&&gaps[g0][1]<=w)g0++;
+    for(let g=g0;g<gaps.length&&gaps[g][0]<w7;g++){
+      const [p,q]=gaps[g];
+      const l=Math.max(p,w), h=(st.spill&&q>w7)?Math.min(q,w14):Math.min(q,w7), len=(h-l)/H;
+      if(len>longest)longest=len; if(len>=st.minWeekRest-EPS)qual++;
+    }
+    weeks.set(w,{w,reg:0,ot:0,ord:0,longest,qual,flags:0});
+  }
+  for(const b of blocks){const k=weeks.get(wk0(b.start));if(!k)continue;if(b.type==='reg')k.reg+=b.hours;else{k.ot+=b.hours;if(b.entry.basis!=='Agreed')k.ord+=b.hours}}
+  for(const k of weeks.values()){let s=0;for(let i=0;i<st.roll;i++){const x=weeks.get(addD(k.w,-7*i));if(x)s+=x.ot}k.sum=s;k.avg=s/st.roll}
+  const inc=new Map(S.incidents.map(i=>[i.code,i])), years=new Map();
+  for(const b of blocks){
+    const f=[], add=(c,t)=>f.push({c,t});
+    if(b.overlap)add('overlap',b.type==='reg'?'Overlaps logged overtime':'Overlaps your regular shift or another entry');
+    if(b.shiftHours>st.maxShift+EPS)add('max','Shift reaches '+fH(b.shiftHours)+' h (max '+st.maxShift+' h)');
+    if(b.span>24-st.minRest+EPS)add('rest','Less than '+st.minRest+' h rest in the 24 h from shift start ('+fDT(b.shift.start)+')');
+    b.rule=f.length>0;
+    if(b.type==='ot'){
+      const k=weeks.get(wk0(b.start)), e=b.entry, i=inc.get(e.inc);
+      if(k&&k.longest<st.minWeekRest-EPS)add('weekRest','Week has no '+st.minWeekRest+' h continuous rest');
+      if(k&&e.basis!=='Agreed'&&k.ord>st.ordWeek+EPS)add('ordWeek','Ordered overtime over '+st.ordWeek+' h this week');
+      if(k&&k.avg>AVG+EPS)add('avg','Average overtime over '+AVG+' h a week (last '+st.roll+' weeks)');
+      const Y=new Date(b.start).getFullYear(); let y=years.get(Y); if(!y)years.set(Y,y={ot:0,ord:0});
+      y.ot+=b.hours; if(e.basis!=='Agreed')y.ord+=b.hours;
+      if(e.basis!=='Agreed'&&y.ord>st.ordYear+EPS)add('ordYear','Ordered overtime over '+st.ordYear+' h in '+Y);
+      if(y.ot>st.totYear+EPS)add('totYear','All overtime over '+st.totYear+' h in '+Y);
+      if(!e.inc)add('inc','No incident');else if(!i)add('inc','Incident not in the register');
+      else if(i.status==='Closed'&&i.closed&&e.date>i.closed)add('inc','Logged after the incident was closed');
+    }
+    b.issues=f.map(x=>x.t); b.codes=f.map(x=>x.c);
+    const k=weeks.get(wk0(b.start)); if(k&&f.length)k.flags++;
+  }
+  return {blocks,shifts,busy,gaps,weeks,years,byId,lo,hi};
+}
+
+/* Overtime hours the weekly, yearly and average limits still allow for work starting at t.
+   all: any basis. ord: ordered overtime only. Like build(), a block counts in the week and year it starts in. */
+function quota(M,t){
+  const st=S.settings, W=wk0(t), Y=new Date(t).getFullYear(), k=M.weeks.get(W)||{ord:0}, y=M.years.get(Y)||{ot:0,ord:0};
+  let peak=0; for(let i=0;i<st.roll;i++){const x=M.weeks.get(addD(W,7*i));if(x)peak=Math.max(peak,x.sum)} // every reference period that contains this week
+  const least=a=>a.reduce((m,x)=>x.h<m.h?x:m);
+  const all=least([{h:AVG*st.roll-peak,why:AVG+' h a week on average over '+st.roll+' weeks'},{h:st.totYear-y.ot,why:st.totYear+' h of overtime a year'}]);
+  const ord=least([all,{h:st.ordWeek-k.ord,why:st.ordWeek+' h of ordered overtime a week'},{h:st.ordYear-y.ord,why:st.ordYear+' h of ordered overtime a year'}]);
+  return {all:Math.max(0,all.h),allWhy:all.why,ord:Math.max(0,ord.h),ordWhy:ord.why};
+}
+/* Weeks around t whose only long enough rest lies in the free gap p–q. */
+function soleRest(M,p,q,t){
+  const st=S.settings, out=[];
+  for(const n of [-7,0,7]){
+    const w=addD(wk0(t),n), w7=addD(w,7), k=M.weeks.get(w);
+    if(!k||k.qual!==1||q<=w||p>=w7)continue;
+    const s=Math.max(p,w), e=st.spill&&q>w7?Math.min(q,addD(w,14)):Math.min(q,w7);
+    if((e-s)/H>=st.minWeekRest-EPS)out.push({s,e,w7});
+  }
+  return out;
+}
+/* Longest overtime that ends exactly when shift sh starts, beginning no earlier than from. */
+function beforeShift(M,sh,from){
+  const st=S.settings, p=M.busy.reduce((m,x)=>x.e<=sh.start-TOL?Math.max(m,x.e):m,-Infinity);
+  let s=Math.max(from,p+st.minRest*H,sh.end-(24-st.minRest)*H,sh.start-Math.max(0,st.maxShift-sh.hours)*H);
+  for(const r of soleRest(M,p,sh.start,sh.start))s=Math.max(s,r.s+st.minWeekRest*H);
+  s=Math.min(s,sh.start);
+  const q=quota(M,s), hours=Math.min((sh.start-s)/H,q.all), ordHours=Math.min(hours,q.ord);
+  return {hours,start:sh.start-hours*H,ordHours,ordStart:sh.start-ordHours*H};
+}
+
+function evaluate(M,T){
+  const st=S.settings, {blocks,busy}=M;
+  let eff=T; for(const x of busy){if(x.s<=eff+TOL&&x.e>eff+TOL)eff=x.e}
+  let last=null; for(const b of blocks){if(b.end<=eff+TOL&&(!last||b.end>last.end))last=b}
+  const lastEnd=last?last.end:-Infinity, restSo=last?(eff-lastEnd)/H:Infinity;
+  const restDone=restSo>=st.minRest-EPS, restAt=last?lastEnd+st.minRest*H:eff;
+  const cur=restDone?null:last.shift, sStart=cur?cur.start:eff;
+  const worked=cur?cur.blocks.filter(b=>b.end<=eff+TOL).reduce((a,b)=>a+b.hours,0):0;
+  const next=blocks.find(b=>b.start>eff+TOL)||null;
+  const same=!!(next&&cur&&next.shift===cur);
+  const later=same?cur.blocks.filter(b=>b.start>eff+TOL).reduce((a,b)=>a+b.hours,0):0;
+  const caps=[{t:eff+Math.max(0,st.maxShift-worked-later)*H,why:st.maxShift+' h maximum shift length'},
+              {t:sStart+(24-st.minRest)*H,why:st.minRest+' h rest within 24 h of the shift start ('+fDT(sStart)+')'}];
+  if(next&&same)caps.push({t:next.start,why:'your next logged work at '+fDT(next.start)});
+  else if(next){
+    const ns=next.shift, what=next.type==='reg'?'shift':'logged overtime';
+    let cap={t:next.start-st.minRest*H,why:st.minRest+' h rest before your next '+what+' ('+fDT(next.start)+')'};
+    // or skip that rest and join the next shift, if both together still fit the shift limits
+    if((ns.end-sStart)/H<=24-st.minRest+EPS){
+      const full=eff+Math.max(0,st.maxShift-worked-ns.hours)*H, j=Math.min(full,next.start);
+      if(j>cap.t)cap={t:j,why:full<next.start?st.maxShift+' h maximum shift length, including your next '+what+' ('+fDT(next.start)+')':'the start of your next '+what+' ('+fDT(next.start)+')'};
+    }
+    caps.push(cap);
+  }
+  const W=wk0(eff), wk=M.weeks.get(W);
+  for(const r of soleRest(M,lastEnd,next?next.start:Infinity,eff)){
+    if((Math.min(eff,r.e)-r.s)/H>=st.minWeekRest-EPS)continue; // already rested enough
+    caps.push({t:eff>=r.w7?eff:st.spill?Math.min(r.e-st.minWeekRest*H,r.w7-6e4):r.e-st.minWeekRest*H,why:st.minWeekRest+' h weekly rest (the only long rest block of that week)'});
+  }
+  const q=quota(M,eff);
+  caps.push({t:eff+q.all*H,why:q.allWhy});
+  caps.sort((x,y)=>x.t-y.t);
+  const end=caps[0].t, why=caps[0].why, hours=Math.max(0,(end-eff)/H);
+  const ordHours=Math.min(hours,q.ord), ordEnd=eff+ordHours*H, ordWhy=q.ord<hours?q.ordWhy:why;
+  let pre=null;
+  if(next&&!same){const p=beforeShift(M,next.shift,eff);if(p.hours>0.01&&p.start>eff+TOL)pre=p}
+  const conflict=!!(next&&next.rule);
+  return {T,eff,inWork:eff>T+TOL,last,lastEnd,restSo,restDone,restAt,cur,sStart,worked,next,same,end,hours,why,ordHours,ordEnd,ordWhy,pre,conflict,W,wk};
+}
+
+/* Problems a planned entry would have itself or cause for work that is already there. */
+function checkPlan(rec,M0){
+  const st=S.settings, M1=build([rec]), b=M1.byId[rec.id], own=new Set(b.codes), W=wk0(b.start);
+  const iss=b.issues.filter((x,i)=>b.codes[i]!=='inc');
+  const key=x=>x.type==='reg'?'reg'+x.start:x.entry.id, old=new Map(M0.blocks.map(x=>[key(x),x]));
+  for(const x of M1.blocks){
+    const had=old.get(key(x)); if(x===b||!had)continue;
+    const bad=x.codes.map((c,i)=>[c,x.issues[i]]).filter(([c])=>c==='overlap'?!had.codes.includes(c):c==='max'?x.shiftHours>had.shiftHours+EPS:c==='rest'&&x.span>had.span+EPS);
+    if(bad.length)iss.push((had.rule?'Adds to the problem with your ':'Makes illegal: your ')+(x.type==='reg'?'regular shift':'logged overtime')+' on '+fDT(x.start)+' ('+bad.map(f=>f[1]).join('; ')+')');
+  }
+  // limits counted over a longer period, including entries later than this one
+  const Y=new Date(b.start).getFullYear(), y=M1.years.get(Y);
+  if(rec.basis!=='Agreed'&&y.ord>st.ordYear+EPS&&!own.has('ordYear'))iss.push('Ordered overtime over '+st.ordYear+' h in '+Y+', counting your later entries');
+  if(y.ot>st.totYear+EPS&&!own.has('totYear'))iss.push('All overtime over '+st.totYear+' h in '+Y+', counting your later entries');
+  for(let i=1;i<st.roll&&!own.has('avg');i++){const k=M1.weeks.get(addD(W,7*i));if(k&&k.avg>AVG+EPS){own.add('avg');iss.push('Average overtime over '+AVG+' h a week by the week from '+fDs(k.w))}}
+  for(const k of M1.weeks.values()){
+    const z=M0.weeks.get(k.w); if(!z||k.w===W)continue;
+    if(k.longest<st.minWeekRest-EPS&&z.longest>=st.minWeekRest-EPS)iss.push('Leaves the week from '+fDs(k.w)+' without '+st.minWeekRest+' h of continuous rest');
+  }
+  return {iss,b};
+}
+
+/* ---------- UI helpers ---------- */
+const asOf=()=>{const v=$('#asof').value;return okDate(v.slice(0,10))?new Date(v).getTime():Date.now()};
+const dl=(el,rows)=>{el.innerHTML=rows.filter(Boolean).map(([k,v,c])=>'<dt>'+esc(k)+'</dt><dd'+(c?' class="'+c+'"':'')+'>'+v+'</dd>').join('')};
+const bar=(v,max)=>'<div class="bar"><i class="'+(v>max+EPS?'over':'')+'" style="width:'+Math.min(100,max>0?v/max*100:0)+'%"></i></div>';
+let toastT; const toast=(msg,undo)=>{$('#toastTxt').textContent=msg;const t=$('#toast'),b=$('#toastBtn');b.style.display=undo?'':'none';b.onclick=()=>{undo&&undo();t.style.display='none'};t.style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',7000)};
+const short=w=>' <span class="muted">('+esc(w.replace(/ \(.*\)$/,''))+')</span>';
+const tOn=(t,d)=>(day0(t)===d?'':fDs(t)+' ')+tstr(t); // time, with the date if it is not day d
+const NONE='<span class="bad">0 h</span>', NOORD='<span class="amb">0 h ordered</span>';
+const stopTxt=(r,d)=>r.hours<=0.01?NONE+short(r.why):(r.ordHours>0.01?fH(r.ordHours)+' h, stop by '+tOn(r.ordEnd,d):NOORD)+short(r.ordWhy)+(r.hours>r.ordHours+0.01?'<br>'+fH(r.hours)+' h if you agree, stop by '+tOn(r.end,d)+short(r.why):'');
+const beforeTxt=(p,d)=>p.hours<=0.01?NONE:(p.ordHours>0.01?fH(p.ordHours)+' h from '+tOn(p.ordStart,d):NOORD)+(p.hours>p.ordHours+0.01?'<br>'+fH(p.hours)+' h if you agree, from '+tOn(p.start,d):'');
+const incName=c=>{const i=S.incidents.find(x=>x.code===c);return i?i.name:''};
+
+/* ---------- dashboard ---------- */
+function renderDash(M){
+  const st=S.settings, R=evaluate(M,asOf());
+  const h=$('#head'), more=R.hours>R.ordHours+0.01, bad=$('#asof').value&&!okDate($('#asof').value.slice(0,10));
+  $('#asofNote').textContent=bad?'The year must be between 2000 and 2099. Showing the current time instead.':'Leave empty for the current time. Pick a future time to plan ahead.';
+  let sub=R.inWork?'You are working at the check time, so this counts from '+tstr(R.eff)+'. ':'';
+  if(R.ordHours>0.01){h.className='';h.textContent='You can work '+fH(R.ordHours)+' h of '+(more?'ordered ':'')+'overtime — stop by '+fDT(R.ordEnd);sub+='Limited by '+R.ordWhy+'.'+(more?' If you agree to more, up to '+fH(R.hours)+' h, until '+fDT(R.end)+' (limited by '+R.why+').':'')}
+  else if(more){h.className='amb';h.textContent='No ordered overtime left — up to '+fH(R.hours)+' h if you agree, until '+fDT(R.end);sub+='Ordered overtime is limited by '+R.ordWhy+'. Agreed overtime is limited by '+R.why+'.'}
+  else{h.className='no';h.textContent='No overtime allowed '+(R.inWork?'after this block':'from '+fDT(R.eff));sub+='Limited by '+R.why+'.'+(!R.restDone?' Your daily rest completes '+fDT(R.restAt)+'.':'')+(R.pre?' You can start again '+fDT(R.pre.start)+', right before your next '+(R.next.type==='reg'?'shift':'logged overtime')+'.':'')}
+  $('#sub').textContent=sub;
+  // timeline
+  const a=R.eff-12*H, b=R.eff+36*H, pc=t=>(Math.max(a,Math.min(b,t))-a)/(b-a)*100;
+  let tl='';
+  for(let d=day0(a);d<=b;d=addD(d,1))if(d>a)tl+='<i class="dayline" style="left:'+pc(d)+'%"></i>';
+  for(const x of M.blocks){if(x.end<a||x.start>b)continue;tl+='<i class="'+(x.type==='reg'?'reg':x.assumed?'ota':'ot')+'" style="left:'+pc(x.start)+'%;width:'+(pc(x.end)-pc(x.start))+'%" title="'+esc((x.type==='reg'?'Regular shift ':'Overtime '+(x.entry.inc||'')+' ')+fDT(x.start)+'–'+tstr(x.end))+'"></i>'}
+  if(R.ordHours>0.01)tl+='<i class="win" style="left:'+pc(R.eff)+'%;width:'+(pc(R.ordEnd)-pc(R.eff))+'%" title="Overtime you may still work"></i>';
+  if(more)tl+='<i class="win agr" style="left:'+pc(R.ordEnd)+'%;width:'+(pc(R.end)-pc(R.ordEnd))+'%" title="Only if you agree to it"></i>';
+  tl+='<i class="now" style="left:calc('+pc(R.T)+'% - 1px)"></i>';
+  $('#tl').innerHTML=tl;
+  const narrow=$('#tl').clientWidth<600;
+  let tx='';for(let d=day0(a);d<=b;d=addD(d,1))for(const hh of(narrow?[0,12]:[0,6,12,18])){const t=d+hh*H;if(t>a+H&&t<b-H)tx+='<span style="left:'+pc(t)+'%">'+(hh===0?fDs(t):pad(hh)+':00')+'</span>'}
+  $('#tlx').innerHTML=tx;
+  // shift card
+  dl($('#cShift'),[
+    ['Last work ended',R.last?fDT(R.lastEnd):'nothing yet'],
+    ['Rest since then',R.last?fH(R.restSo)+' h of '+st.minRest+' h':'—'],
+    ['Daily rest complete',R.restDone?'yes — a new shift can start':fDT(R.restAt),R.restDone?'ok':''],
+    ['Current shift started',R.restDone?'new shift':fDT(R.sStart)],
+    ['Worked in this shift',fH(R.worked)+' h of '+st.maxShift+' h'],
+    ['Overtime available',fH(R.ordHours)+' h'+(more?' ordered':''),R.ordHours>0.01?'ok':'bad'],
+    ['Must stop by',R.ordHours>0.01?fDT(R.ordEnd):'—'],
+    more?['If you agree to more',fH(R.hours)+' h, until '+fDT(R.end)]:null,
+    ['Next scheduled work',R.next?fDT(R.next.start)+(R.next.type==='reg'?' (regular)':' (overtime)'):'none'],
+    R.pre?['Or, right before it',beforeTxt(R.pre)]:null,
+    R.conflict?['Problem','The next '+(R.next.type==='reg'?'shift':'logged overtime')+' breaks a rule: '+esc(R.next.issues.join('. '))+(R.restDone?'':'. Full rest before it would end '+fDT(R.restAt)),'bad']:null,
+  ]);
+  const wk=R.wk||{reg:0,ot:0,ord:0,longest:0,avg:0};
+  dl($('#cWeek'),[
+    ['Week',fDs(R.W)+' – '+fDs(addD(R.W,6))],
+    ['Total hours',fH(wk.reg+wk.ot)+' h'],
+    ['Overtime',fH(wk.ot)+' h'],
+    ['Ordered overtime',fH(wk.ord)+' of '+st.ordWeek+' h — '+fH(Math.max(0,st.ordWeek-wk.ord))+' h left'+bar(wk.ord,st.ordWeek),wk.ord>st.ordWeek+EPS?'bad':''],
+    ['Longest rest',fH(wk.longest)+' h (need '+st.minWeekRest+')',wk.longest>=st.minWeekRest-EPS?'ok':'bad'],
+    ['Counters reset',fDT(addD(R.W,7))],
+  ]);
+  const y=new Date(R.eff).getFullYear(), {ot:yt,ord:yo}=M.years.get(y)||{ot:0,ord:0};
+  dl($('#cYear'),[
+    ['Ordered overtime',fH(yo)+' of '+st.ordYear+' h'+bar(yo,st.ordYear),yo>st.ordYear+EPS?'bad':''],
+    ['All overtime',fH(yt)+' of '+st.totYear+' h'+bar(yt,st.totYear),yt>st.totYear+EPS?'bad':''],
+    ['Avg per week, last '+st.roll+' wk',fH(wk.avg)+' h (max '+AVG+')',wk.avg>AVG+EPS?'bad':''],
+    ['Counters reset',fD(new Date(y+1,0,1).getTime())],
+  ]);
+  const open=S.incidents.filter(i=>i.status!=='Closed');
+  const oh=M.blocks.filter(x=>x.type==='ot'&&open.some(i=>i.code===x.entry.inc)).reduce((s,x)=>s+x.hours,0);
+  const fl=M.blocks.filter(x=>x.type==='ot'&&x.issues.length).length, fr=M.blocks.filter(x=>x.type==='reg'&&x.issues.length&&x.start<R.eff+7*24*H).length;
+  dl($('#cInc'),[
+    ['Open incidents',open.length+' ('+fH(oh)+' h logged)'],
+    ['Closed incidents',String(S.incidents.length-open.length)],
+    ['Entries with problems',fl?fl+' — see Log hours':'none',fl?'bad':'ok'],
+    ['Regular shifts affected',fr?fr+' — overtime ate their rest':'none',fr?'bad':'ok'],
+  ]);
+  // planner
+  const d0=day0(R.eff); let rows='';
+  for(let i=0;i<7;i++){
+    const d=addD(d0,i), ds=dstr(d), reg=M.blocks.find(x=>x.type==='reg'&&x.date===ds);
+    const ot=M.blocks.filter(x=>x.type==='ot'&&x.date===ds).reduce((s,x)=>s+x.hours,0);
+    let before='—', after;
+    if(reg){
+      const sh=reg.shift;
+      if(sh.start>R.eff){
+        before=beforeTxt(beforeShift(M,sh,R.eff),d);
+      }
+      const r=evaluate(M,Math.max(sh.end,R.eff));
+      after=r.eff<addD(d,1)+6*H?stopTxt(r,d):NONE;
+    }else{
+      const r=evaluate(M,Math.max(ts(ds,st.offStart||'09:00'),R.eff));
+      after=r.eff>=addD(d,1)?'—':(r.hours>0.01?'from '+tstr(r.eff)+': ':'')+stopTxt(r,d);
+    }
+    rows+='<tr><td>'+fDs(d)+'</td><td>'+(reg?tstr(reg.start)+'–'+tstr(reg.end):'day off')+'</td><td class="n">'+(ot?fH(ot):'')+'</td><td>'+(reg?before:'')+'</td><td>'+after+'</td></tr>';
+  }
+  $('#plan tbody').innerHTML=rows;
+}
+
+/* ---------- log ---------- */
+let editId=null;
+function fillIncSelects(){
+  const opts=S.incidents.slice().sort((a,b)=>(a.status==='Closed')-(b.status==='Closed')||a.code.localeCompare(b.code));
+  const cur=$('#lInc').value;
+  $('#lInc').innerHTML=opts.map(i=>'<option value="'+esc(i.code)+'">'+esc(i.code+(i.name?' — '+i.name:'')+(i.status==='Closed'?' (closed)':''))+'</option>').join('')+'<option value="__new">+ New incident…</option>';
+  if(cur&&[...$('#lInc').options].some(o=>o.value===cur))$('#lInc').value=cur;
+  if(!S.incidents.length)$('#lInc').value='__new';
+  $('#newIncBox').style.display=$('#lInc').value==='__new'?'':'none';
+  const f=$('#fInc').value;
+  $('#fInc').innerHTML='<option value="">All incidents</option>'+S.incidents.map(i=>'<option value="'+esc(i.code)+'">'+esc(i.code)+'</option>').join('');
+  if([...$('#fInc').options].some(o=>o.value===f))$('#fInc').value=f;
+}
+function renderLog(M){
+  const fi=$('#fInc').value, q=$('#fTxt').value.trim().toLowerCase();
+  const list=S.entries.filter(e=>(!fi||e.inc===fi)&&(!q||(e.inc+' '+incName(e.inc)+' '+(e.notes||'')).toLowerCase().includes(q)))
+    .map(e=>({e,b:M.byId[e.id]})).sort((x,y)=>(y.b?y.b.start:0)-(x.b?x.b.start:0));
+  $('#logT tbody').innerHTML=list.map(({e,b})=>{
+    const st=b?(b.issues.length?'<span class="bad st">⚠ '+esc(b.issues.join('. '))+'</span>':'<span class="ok st">OK</span>'+(b.assumed?' <span class="amb st">start assumed</span>':'')):'<span class="bad st">Invalid</span>';
+    return '<tr'+(e.id===editId?' class="edit"':'')+'><td>'+(b?fDT(b.start):esc(e.date))+'</td><td>'+esc(e.inc)+(incName(e.inc)?'<br><span class="muted">'+esc(incName(e.inc))+'</span>':'')+(e.notes?'<br><span class="muted">'+esc(e.notes)+'</span>':'')+'</td><td class="n">'+fH(+e.hours)+'</td><td>'+esc(e.basis)+'</td><td>'+(b?fDT(b.end):'')+'</td><td class="n">'+(b?(b.rest===Infinity?'—':fH(b.rest)):'')+'</td><td class="n">'+(b?fH(b.shiftHours):'')+'</td><td>'+st+'</td><td><button class="link" data-ed="'+esc(e.id)+'" type="button">Edit</button><button class="link" data-del="'+esc(e.id)+'" type="button">Delete</button></td></tr>';
+  }).join('')||'<tr><td colspan="9" class="muted">No overtime logged yet. Add your first entry above.</td></tr>';
+}
+function resetLogForm(){editId=null;$('#lSave').textContent='Add';$('#lCancel').style.display='none';$('#lTime').value='';$('#lHours').value='';$('#lNotes').value='';if(!$('#lDate').value)$('#lDate').value=dstr(Date.now())}
+$('#lInc').addEventListener('change',()=>{$('#newIncBox').style.display=$('#lInc').value==='__new'?'':'none'});
+$('#lf').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  let code=$('#lInc').value;
+  if(!okDate($('#lDate').value)){toast('Check the date: the year must be between 2000 and 2099');return}
+  if(!(+$('#lHours').value>0))return;
+  if(code==='__new'){
+    code=$('#lNewCode').value.trim();
+    if(!code){$('#lNewCode').focus();toast('Give the new incident an ID');return}
+    if(!S.incidents.some(i=>i.code===code))S.incidents.push({id:uid(),code,name:$('#lNewName').value.trim(),customer:'',status:'Open',closed:''});
+    $('#lNewCode').value='';$('#lNewName').value='';
+  }
+  const rec={inc:code,date:$('#lDate').value,time:$('#lTime').value,hours:+$('#lHours').value,basis:$('#lBasis').value,notes:$('#lNotes').value.trim()};
+  const old=editId&&S.entries.find(e=>e.id===editId);
+  if(old){Object.assign(old,rec);toast('Entry updated')}
+  else{rec.id=uid();rec.created=Date.now();S.entries.push(rec);toast('Added '+fH(rec.hours)+' h to '+code)}
+  save();resetLogForm();fillIncSelects();$('#lInc').value=code;$('#newIncBox').style.display='none';render();
+});
+$('#lCancel').addEventListener('click',()=>{resetLogForm();render()});
+$('#logT').addEventListener('click',ev=>{
+  const ed=ev.target.dataset.ed, de=ev.target.dataset.del;
+  if(ed){const e=S.entries.find(x=>x.id===ed);editId=ed;$('#lInc').value=e.inc;if($('#lInc').value!==e.inc){$('#lInc').value='__new';$('#lNewCode').value=e.inc}$('#newIncBox').style.display=$('#lInc').value==='__new'?'':'none';$('#lDate').value=e.date;$('#lTime').value=e.time||'';$('#lHours').value=e.hours;$('#lBasis').value=e.basis;$('#lNotes').value=e.notes||'';$('#lSave').textContent='Save changes';$('#lCancel').style.display='';render();$('#lf').scrollIntoView({block:'nearest'})}
+  if(de){const i=S.entries.findIndex(x=>x.id===de),e=S.entries[i];S.entries.splice(i,1);if(de===editId)resetLogForm();save();render();toast('Entry deleted',()=>{S.entries.splice(i,0,e);save();render()})}
+});
+$('#fInc').addEventListener('change',()=>render());$('#fTxt').addEventListener('input',()=>render());
+
+/* ---------- incidents ---------- */
+function renderInc(M){
+  const show=$('#iShow').value, W=wk0(asOf());
+  const list=S.incidents.filter(i=>show==='all'||(show==='Closed')===(i.status==='Closed'));
+  const calc=i=>{
+    const bl=M.blocks.filter(x=>x.type==='ot'&&x.entry.inc===i.code);
+    const tot=bl.reduce((s,x)=>s+x.hours,0), wh=bl.filter(x=>wk0(x.start)===W).reduce((s,x)=>s+x.hours,0);
+    const lastW=bl.reduce((m,x)=>Math.max(m,x.end),-Infinity);
+    let chk='<span class="ok">OK</span>';
+    if(S.incidents.filter(x=>x.code===i.code).length>1)chk='<span class="bad">⚠ Duplicate ID</span>';
+    else if(i.status==='Closed'&&!i.closed)chk='<span class="bad">⚠ Add the closing date</span>';
+    else if(i.status==='Closed'&&bl.some(x=>x.date>i.closed))chk='<span class="bad">⚠ Overtime logged after closing</span>';
+    return [fH(tot),fH(wh),lastW>0?fDT(lastW):'—',chk];
+  };
+  const body=$('#incT tbody'), ids=JSON.stringify(list.map(i=>[i.id,i.code]));
+  if(list.length&&body.dataset.ids===ids){
+    list.forEach((i,r)=>{const tr=body.rows[r];calc(i).forEach((v,c)=>{tr.cells[5+c].innerHTML=v});
+      for(const el of tr.querySelectorAll('[data-f]'))if(el!==document.activeElement&&el.value!==i[el.dataset.f])el.value=i[el.dataset.f]});
+    return;
+  }
+  body.dataset.ids=ids;
+  const rows=list.map(i=>{
+    const [tot,wh,last,chk]=calc(i);
+    return '<tr><td><b>'+esc(i.code)+'</b></td><td><input data-f="name" data-id="'+esc(i.id)+'" value="'+esc(i.name)+'" aria-label="Name"></td><td><input data-f="customer" data-id="'+esc(i.id)+'" value="'+esc(i.customer)+'" aria-label="Customer"></td><td><select data-f="status" data-id="'+esc(i.id)+'" aria-label="Status"><option'+(i.status!=='Closed'?' selected':'')+'>Open</option><option'+(i.status==='Closed'?' selected':'')+'>Closed</option></select></td><td><input type="date" min="2000-01-01" max="2099-12-31" data-f="closed" data-id="'+esc(i.id)+'" value="'+esc(i.closed)+'" aria-label="Closed on"></td><td class="n">'+tot+'</td><td class="n">'+wh+'</td><td>'+last+'</td><td>'+chk+'</td><td><button class="link" type="button" data-di="'+esc(i.id)+'">Delete</button></td></tr>';
+  }).join('');
+  body.innerHTML=rows||'<tr><td colspan="10" class="muted">No incidents yet. Add one above, or create it straight from Log hours.</td></tr>';
+}
+$('#inf').addEventListener('submit',ev=>{
+  ev.preventDefault();const code=$('#iCode').value.trim();if(!code)return;
+  if(S.incidents.some(i=>i.code===code)){toast(code+' is already registered');return}
+  S.incidents.push({id:uid(),code,name:$('#iName').value.trim(),customer:$('#iCust').value.trim(),status:'Open',closed:''});
+  $('#iCode').value=$('#iName').value=$('#iCust').value='';save();render();toast('Incident '+code+' added');
+});
+$('#incT').addEventListener('change',ev=>{
+  const t=ev.target, i=S.incidents.find(x=>x.id===t.dataset.id);if(!i)return;
+  if(t.dataset.f==='closed'&&t.value&&!okDate(t.value))return; // year still being typed
+  i[t.dataset.f]=t.value;
+  if(t.dataset.f==='status'&&t.value==='Closed'&&!i.closed)i.closed=dstr(asOf());
+  if(t.dataset.f==='status'&&t.value==='Open')i.closed='';
+  if(t.dataset.f==='closed'&&t.value)i.status='Closed';
+  save();render();
+});
+$('#incT').addEventListener('click',ev=>{
+  const id=ev.target.dataset.di;if(!id)return;
+  const k=S.incidents.findIndex(x=>x.id===id),i=S.incidents[k],n=S.entries.filter(e=>e.inc===i.code).length;
+  S.incidents.splice(k,1);save();render();toast('Deleted '+i.code+(n?' — its '+n+' entries stay in the log':''),()=>{S.incidents.splice(k,0,i);save();render()});
+});
+$('#iShow').addEventListener('change',()=>render());
+
+/* ---------- weeks ---------- */
+function renderWeeks(M){
+  const st=S.settings, cw=wk0(asOf());
+  const firstOT=M.blocks.find(x=>x.type==='ot');
+  const from=Math.min(firstOT?wk0(firstOT.start):cw,addD(cw,-28)), to=addD(cw,28);
+  let rows='';
+  for(const k of M.weeks.values()){
+    if(k.w<from||k.w>to)continue;
+    const bad=[];
+    if(k.longest<st.minWeekRest-EPS)bad.push('weekly rest');
+    if(k.ord>st.ordWeek+EPS)bad.push('ordered overtime');
+    if(k.avg>AVG+EPS)bad.push('average over '+AVG+' h');
+    if(k.flags)bad.push(k.flags+' flagged block'+(k.flags>1?'s':''));
+    rows='<tr'+(k.w===cw?' style="font-weight:700"':'')+'><td>'+fDs(k.w)+' – '+fDs(addD(k.w,6))+(k.w===cw?' (this week)':'')+'</td><td class="n">'+fH(k.reg)+'</td><td class="n">'+fH(k.ot)+'</td><td class="n">'+fH(k.ord)+'</td><td class="n">'+fH(Math.max(0,st.ordWeek-k.ord))+'</td><td class="n">'+fH(k.longest)+'</td><td class="n">'+fH(k.avg)+'</td><td>'+(bad.length?'<span class="bad">⚠ '+esc(bad.join(', '))+'</span>':'<span class="ok">OK</span>')+'</td></tr>'+rows;
+  }
+  $('#wkT tbody').innerHTML=rows;
+}
+
+/* ---------- settings ---------- */
+let ver=null; // schedule shown on Settings; null = the one valid today
+function renderSettings(){
+  const st=S.settings, V=st.scheds; if(!V[ver])ver=V.indexOf(schedAt(dstr(Date.now())));
+  $('#sVer').innerHTML=V.map((v,i)=>{const end=V[i+1]?' until '+fD(addD(ts(V[i+1].from),-1)):'';return '<option value="'+i+'"'+(i===ver?' selected':'')+'>'+(v.from?'From '+fD(ts(v.from))+end:end?'Original,'+end:'Always')+'</option>'}).join('');
+  $('#sDel').style.display=ver?'':'none';
+  $('#limits').innerHTML=LIMITS.map(([k,l,n])=>'<label for="s_'+k+'">'+esc(l)+'</label><input type="number" '+(k==='roll'?'min="1" max="52" step="1"':'min="0" step="0.5"')+' id="s_'+k+'" data-k="'+k+'" value="'+esc(st[k])+'"><small>'+esc(n)+'</small>').join('');
+  $('#sched').innerHTML='<span class="muted">Day</span><span class="muted">Start</span><span class="muted">End</span><span class="muted">Break min</span>'+V[ver].days.map((s,i)=>'<b>'+DAYS[i]+'</b><input type="time" step="300" data-d="'+i+'" data-p="s" value="'+esc(s.s)+'" aria-label="'+DAYS[i]+' start"><input type="time" step="300" data-d="'+i+'" data-p="e" value="'+esc(s.e)+'" aria-label="'+DAYS[i]+' end"><input type="number" min="0" step="5" data-d="'+i+'" data-p="b" value="'+esc(s.b)+'" aria-label="'+DAYS[i]+' break minutes">').join('');
+  $('#sSpill').checked=!!st.spill; $('#sOff').value=st.offStart||'09:00';
+  // holidays of this year, the next one and every year with entries
+  const now=new Date().getFullYear(), yrs=new Set([now,now+1,...S.entries.filter(e=>okDate(e.date)).map(e=>+e.date.slice(0,4))]);
+  const list=[...yrs].flatMap(y=>[...holidays(y)].map(([d,t])=>({d,t}))).filter(x=>!st.holOff.includes(x.d)).concat(st.daysOff);
+  $('#dofT tbody').innerHTML=list.sort((a,b)=>a.d.localeCompare(b.d)).map(x=>'<tr><td>'+fD(ts(x.d))+'</td><td>'+esc(x.t)+'</td><td><button class="link" type="button" data-dd="'+esc(x.d)+'">Remove</button></td></tr>').join('');
+}
+$('#limits').addEventListener('change',ev=>{const t=ev.target,k=t.dataset.k;if(!k)return;t.value=S.settings[k]=limit(k,t.value,S.settings[k]);save();render()});
+$('#sched').addEventListener('change',ev=>{const t=ev.target,d=t.dataset.d;if(d==null)return;S.settings.scheds[ver].days[d][t.dataset.p]=t.dataset.p==='b'?num(t.value,0):t.value;save();render()});
+$('#sVer').addEventListener('change',ev=>{ver=+ev.target.value;renderSettings()});
+$('#svf').addEventListener('submit',ev=>{
+  ev.preventDefault();const d=$('#sFrom').value, V=S.settings.scheds;
+  if(!okDate(d)){toast('Check the date: the year must be between 2000 and 2099');return}
+  let i=V.findIndex(x=>x.from===d);
+  if(i<0){const n={from:d,days:schedAt(d).days.map(x=>({...x}))};V.push(n);V.sort((a,b)=>a.from<b.from?-1:1);i=V.indexOf(n);toast('Schedule from '+fD(ts(d))+' added — now set its hours')}
+  ver=i;$('#sFrom').value='';save();renderSettings();render();
+});
+$('#sDel').addEventListener('click',()=>{const V=S.settings.scheds;if(!ver)return;const x=V.splice(ver,1)[0];ver=null;save();renderSettings();render();toast('Schedule deleted',()=>{V.push(x);V.sort((a,b)=>a.from<b.from?-1:1);ver=null;save();renderSettings();render()})});
+$('#sSpill').addEventListener('change',ev=>{S.settings.spill=ev.target.checked;save();render()});
+$('#sOff').addEventListener('change',ev=>{S.settings.offStart=ev.target.value||'09:00';save();render()});
+$('#dof').addEventListener('submit',ev=>{ev.preventDefault();const d=$('#dDate').value;const st=S.settings;if(!okDate(d)){toast('Check the date: the year must be between 2000 and 2099');return}if(holName(d))st.holOff=st.holOff.filter(x=>x!==d);else if(!st.daysOff.some(x=>x.d===d))st.daysOff.push({d,t:$('#dTxt').value.trim()||'Day off'});$('#dTxt').value='';save();renderSettings();render()});
+$('#dofT').addEventListener('click',ev=>{
+  const d=ev.target.dataset.dd, st=S.settings;if(!d)return;
+  const k=st.daysOff.findIndex(x=>x.d===d), x=k<0?null:st.daysOff.splice(k,1)[0];
+  if(!x)st.holOff.push(d);
+  save();renderSettings();render();
+  toast('Removed '+fD(ts(d)),()=>{if(x)st.daysOff.push(x);else st.holOff=st.holOff.filter(y=>y!==d);save();renderSettings();render()});
+});
+
+const download=(name,text,type)=>{try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){toast('Download blocked here — use Copy backup')}};
+const stamp=()=>dstr(Date.now());
+$('#exJson').addEventListener('click',()=>download('overtime-backup-'+stamp()+'.json',JSON.stringify(S,null,1),'application/json'));
+$('#copyJson').addEventListener('click',async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Backup copied — paste it into a file or e-mail to yourself')}catch(e){$('#imTxt').value=t;$('#imTxt').select();toast('Copy blocked — the backup is in the box below, select and copy it')}});
+$('#exCsv').addEventListener('click',()=>{const M=build();const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const lines=[['Incident','Incident name','Date','Start used','Start assumed','End','Hours','Basis','Notes','Status'].map(q).join(',')];for(const e of S.entries){const b=M.byId[e.id];lines.push([e.inc,incName(e.inc),e.date,b?dstr(b.start)+' '+tstr(b.start):'',b&&b.assumed?'yes':'no',b?dstr(b.end)+' '+tstr(b.end):'',e.hours,e.basis,e.notes,b?(b.issues.join('; ')||'OK'):''].map(q).join(','))}download('overtime-entries-'+stamp()+'.csv','\ufeff'+lines.join('\r\n'),'text/csv')});
+const swap=n=>{S=n;ver=null;resetLogForm();save();renderSettings();render()};
+const restore=txt=>{let n;try{n=normalize(JSON.parse(txt))}catch(e){toast('That is not a complete backup from this calculator. Your data was not changed.');return}const old=S;swap(n);toast('Backup restored',()=>swap(old))};
+$('#imFile').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(restore);ev.target.value=''});
+$('#imGo').addEventListener('click',()=>restore($('#imTxt').value));
+let armed=false;$('#reset').addEventListener('click',ev=>{if(!armed){armed=true;ev.target.textContent='Click again to erase everything';setTimeout(()=>{armed=false;ev.target.textContent='Erase all data'},5000);return}armed=false;ev.target.textContent='Erase all data';const old=S;swap(defaults());toast('All data erased',()=>swap(old))});
+
+/* ---------- what-if ---------- */
+$('#wif').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const rec={id:'__wif',inc:'',date:$('#wDate').value,time:$('#wTime').value,hours:+$('#wHours').value,basis:$('#wBasis').value};
+  if(!okDate(rec.date)||!rec.time||!(rec.hours>0))return;
+  const T=ts(rec.date,rec.time), M0=build([],T), r=evaluate(M0,T), {iss,b}=checkPlan(rec,M0);
+  const ord=rec.basis!=='Agreed', max=ord?r.ordHours:r.hours, why=ord?r.ordWhy:r.why;
+  const most='<span class="muted">'+(r.inWork?'From '+fDT(r.eff)+', when your other work ends, ':'Starting then, ')+'the most '+(ord?'ordered':'agreed')+' overtime you could work is '+fH(max)+' h (limited by '+esc(why)+').</span>';
+  $('#wifOut').innerHTML=(iss.length?'<span class="bad">⚠ '+esc(iss.join('. '))+'.</span> ':'<span class="ok">OK — '+fH(rec.hours)+' h from '+fDT(b.start)+' to '+fDT(b.end)+' breaks no rule.</span> ')+most;
+});
+
+/* ---------- routing & render ---------- */
+const TABS=['dashboard','log','incidents','weekly','settings','help'];
+function route(){const h=location.hash.slice(1),t=TABS.includes(h)?h:'dashboard';for(const x of TABS)$('#'+x).classList.toggle('on',x===t);for(const a of $$('#nav a')){if(a.getAttribute('href')==='#'+t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}if(t==='settings')renderSettings()}
+addEventListener('hashchange',route);
+/* The minute tick leaves the log form and table alone: they do not depend on the time. */
+function tick(){const M=build();renderDash(M);renderInc(M);renderWeeks(M)}
+function render(){fillIncSelects();const M=build();renderDash(M);renderLog(M);renderInc(M);renderWeeks(M);}
+$('#asof').addEventListener('change',render);
+$('#asofNow').addEventListener('click',()=>{$('#asof').value='';render()});
+document.addEventListener('click',ev=>{const t=ev.target;if(t.matches&&t.matches('input[type=date],input[type=time],input[type=datetime-local]')){try{t.showPicker()}catch(e){}}});
+setInterval(()=>{if(!$('#asof').value&&document.visibilityState==='visible')tick()},60000);
+
+$('#lDate').value=dstr(Date.now()); $('#wDate').value=dstr(Date.now());
+renderSettings(); route(); render(); banner();
+}
+</script>
+</body>
+</html>
