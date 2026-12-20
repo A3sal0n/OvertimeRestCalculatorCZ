@@ -526,7 +526,7 @@ function build(extra,at){
       }
       if(!e.inc)add('inc','No incident');else if(!i)add('inc','Incident not in the register');
       else if(i.status==='Closed'&&i.closed&&e.date>i.closed)add('inc','Logged after the incident was closed');
-      if(b.ord&&days.length&&!e.why91&&!b.emer)notes.push('Ordered on a '+days[0].kind+': add the §91 reason');
+      if(b.ord&&days.length&&!e.why91&&!b.emer)notes.push('Ordered on a '+(days[0].kind==='public holiday'?'public holiday':'day off')+': choose the §91 reason under "Breaks, time off, rest-day reason, emergency"');
     }
     if(r.askBreak)notes.push('Over 6 h of work without a break: add the break you took');
     if(sh.due&&b===blocks[sh.to])notes.push('Daily rest after this shortened to '+fH(sh.got)+' h; the next one must be at least '+fH(sh.due)+' h');
@@ -717,7 +717,8 @@ function renderDash(M){
   else{h.className='no';h.textContent='No overtime allowed '+(R.inWork?'after this block':'from '+fDT(R.eff));sub+='Limited by '+R.why+'.'+(!R.restDone?' Your daily rest completes '+fDT(R.restAt)+'.':'')+(R.pre?' You can start again '+fDT(R.pre.start)+', right before your next '+(R.next.type==='reg'?'shift':'logged overtime')+'.':'')}
   if(R.breakBy)sub+=' This includes '+(R.ordHours>0.01?R.ordN:R.n)*BRK+' min of breaks; take the first one by '+tstr(R.breakBy)+'.';
   if(R.short)sub+=' '+R.short;
-  const rd=restDay(dstr(R.eff)); if(rd&&R.ordHours>0.01)sub+=' This is a '+rd+': ordered work needs a reason listed in §91.';
+  const rd=restDay(dstr(R.eff));
+  if(rd&&R.ordHours>0.01)sub+=' '+(dstr(R.eff)===dstr(Date.now())?'Today is':'The check day is')+(rd==='public holiday'?' a public holiday':' a day off (no regular shift, usually the weekend)')+'. Your employer can order work on it only for the reasons listed in §91, such as urgent repairs or an emergency. This doesn\'t apply to overtime you agree to. Record the reason with the entry.';
   $('#sub').textContent=sub;
   // timeline
   const a=R.eff-12*H, b=R.eff+36*H, pc=t=>(Math.max(a,Math.min(b,t))-a)/(b-a)*100;
