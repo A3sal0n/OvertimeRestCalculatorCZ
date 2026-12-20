@@ -34,11 +34,13 @@ The same explanation is on the tool's **About** page, so a copy of the HTML file
 
 ## Getting started
 
-1. Download [Overtime-rest-calculator_2026.html](Overtime-rest-calculator_2026.html) and open it in a current desktop browser. There is nothing to install, and it works offline. On first open, a welcome note on the Dashboard points you to the next steps. It disappears when you hide it or log your first entry.
-2. In **Settings**, enter your regular schedule and add your vacation. The default schedule is Mon–Fri 09:00–17:30 with a 30-minute break. Czech public holidays are already included.
-3. Also in **Settings**, check the three switches: breaks, shortened rest and special protection. See [Settings that change the rules](#settings-that-change-the-rules).
-4. In **Log hours**, add your overtime. You can create the incident from the same form.
-5. Read the result on the **Dashboard**.
+1. Download [Overtime-rest-calculator_2026.html](Overtime-rest-calculator_2026.html) and open it in a current desktop browser. There is nothing to install, and it works offline.
+2. **Create a passphrase.** The tool encrypts your data and backups with it (see [Your data](#your-data)), and you enter it each time you open the tool. It needs at least 20 characters, with an uppercase letter, a lowercase letter, a number and a special character. **A forgotten passphrase cannot be recovered**, so keep it in a password manager. If you used an earlier version, your data is encrypted at this step and the unencrypted copy deleted.
+3. A welcome note on the Dashboard points you to the next steps. It disappears when you hide it or log your first entry.
+4. In **Settings**, enter your regular schedule and add your vacation. The default schedule is Mon–Fri 09:00–17:30 with a 30-minute break. Czech public holidays are already included.
+5. Also in **Settings**, check the three switches: breaks, shortened rest and special protection. See [Settings that change the rules](#settings-that-change-the-rules).
+6. In **Log hours**, add your overtime. You can create the incident from the same form.
+7. Read the result on the **Dashboard**. Click **Lock** in the header when you step away.
 
 ## Pages
 
@@ -48,7 +50,7 @@ The same explanation is on the tool's **About** page, so a copy of the HTML file
 | **Log hours** | Add, edit, delete, filter and search overtime entries. Each entry shows the rest before it, the total of its shift, problems (red) and notes (amber). |
 | **Incidents** | Register of incidents with customer, status, closing date and hours worked. |
 | **Weeks** | Regular and overtime hours, longest rest and rule status for each week. |
-| **Settings** | Limits, special protection, regular schedules, days off, backup, restore, CSV export and erase. |
+| **Settings** | Limits, special protection, regular schedules, days off, backup, restore, CSV export, erase, change passphrase and lock. |
 | **About** | Who the tool is for and who it doesn't fit, the disclaimer, the version and a link to this repository, followed by a short explanation of the rules and the model. Called **Rules** in earlier versions; old `#help` links still open it. |
 
 ### Reading the Dashboard
@@ -125,13 +127,29 @@ The law does not limit regular shift plus overtime to 12 h; daily rest and break
 
 ## Your data
 
-- Everything is stored in this browser's local storage under the key `otcalc.v1`. Nothing is sent anywhere. Hiding the welcome note is remembered separately under `otcalc.welcomed`, so it is not part of backups.
+- Everything is stored in this browser's local storage, **encrypted**, under the key `otcalc.vault`. Nothing is sent anywhere. Hiding the welcome note is remembered separately under `otcalc.welcomed`, which holds no data and is not part of backups.
 - Data does not move between browsers or computers, and clearing browser data deletes it. Use **Settings → Export backup** regularly.
-- If the tool is open in several tabs, each takes over the others' changes when you switch to it.
-- A restore checks the file first. If it is incomplete, your current data stays as it is. Backups from older versions still work.
-- If the saved data itself cannot be read, the tool starts empty, shows a warning and keeps the old data under `otcalc.v1.broken`.
+- If the tool is open in several tabs, each takes over the others' changes when you switch to it. Each tab must be unlocked on its own.
+- If the saved data itself cannot be read, the tool starts empty, shows a warning and keeps the old data, still encrypted, under `otcalc.vault.broken`.
 - CSV export comes in two formats: Czech Excel (`;` and `1,5`) and international (`,` and `1.5`). Text that a spreadsheet could run as a formula gets a leading `'`.
-- Backups and CSV exports contain incident IDs, names and notes, and backups also contain customer names. Handle them as confidential, and do not commit them to this repository.
+
+### Encryption and passphrase
+
+- **How it works.** Data is encrypted with AES-256-GCM, which also detects any change to the encrypted text. The key is derived from your passphrase with PBKDF2-SHA-256 over 600,000 rounds and a random salt. Both use the browser's built-in Web Crypto. The key exists only in memory while the tool is unlocked and cannot be read out of the page. Every save uses a new random IV.
+- **Passphrase rules.** At least 20 characters, with an uppercase letter, a lowercase letter, a number and a special character such as `! ? # % - _ *`. A space doesn't count as the special character. Letters with accents count, and the passphrase is normalised (Unicode NFC), so it unlocks however the accents were typed.
+- **Unlocking.** Every time the page opens, it shows only the unlock screen. **Lock** in the header, or **Settings → Lock now**, closes the data again. The tool also **locks itself after 15 minutes without activity** (keyboard, mouse, touch or scrolling in its tab), including when the computer wakes from sleep after that long. Unsaved text in a form is lost when it locks. Locking reloads the page, so the key and the data are cleared from memory.
+- **Forgotten passphrase.** It cannot be recovered or reset. **Forgot your passphrase?** on the unlock screen erases the encrypted data so that you can start over and restore a backup made with a passphrase you remember.
+- **Changing the passphrase.** **Settings → Passphrase** re-encrypts the data in this browser. Other open tabs lock and ask for the new passphrase. Backups made before the change still open only with the old passphrase, so export a new backup afterwards.
+- **Backups** are encrypted with your passphrase, whether exported to a file or copied. A restore checks the backup first, and if it is incomplete or altered, your current data stays as it is. A backup made with a different passphrase, for example before a change or on another computer, asks for that passphrase. Once restored, the data is stored with your current passphrase. Unencrypted backups from versions before 2026.12.2 still restore; delete those files afterwards.
+- **CSV exports are not encrypted,** so that spreadsheets can open them. They contain incident codes, names and notes. Delete them when you no longer need them, and do not commit backups or CSV files to this repository.
+- **Older copies of the tool.** Versions before 2026.12.2 stored data unencrypted under `otcalc.v1`. If an old copy of the HTML file is opened in the same browser and saves data, the new version warns about it after unlocking. You can then use that data or delete it.
+
+**What encryption protects against:**
+- other HTML files opened from disk, which in Edge and Chrome share storage with this tool;
+- someone copying your browser profile or backup files;
+- someone who opens the tool on your computer without the passphrase.
+
+**What it does not protect against:** malware or a keylogger on your computer while you use the tool, or someone using it while it is unlocked. For those, rely on BitLocker, a screen lock, the **Lock** button and the auto-lock. Where you can, keep confidential customer details out of incident names and notes, for example by using internal ticket IDs.
 
 ## Known limitations
 
@@ -144,6 +162,7 @@ The law does not limit regular shift plus overtime to 12 h; daily rest and break
 - **Under-15s and pupils** have stricter rules than other under-18s (14 h rest, 7 h shifts, §79a(1), §90(1)). The tool applies the rules for 15–17-year-olds.
 - **Planned overtime with breaks across midnight** spreads the break time evenly over both days. This can cost a few minutes against a weekly or monthly limit.
 - Dates must be between 2000 and 2099.
+- **The auto-lock time is fixed at 15 minutes.** Change `IDLE_MIN` in the code to use another value.
 
 ## Not covered
 
@@ -157,6 +176,11 @@ The tool is one HTML file with inline CSS and plain JavaScript, with no dependen
 
 | Function | Purpose |
 | --- | --- |
+| `boot()` | Runs at page load and shows the passphrase screen: create one on first run, or unlock. Nothing else is rendered until `start()` runs after unlocking. |
+| `newKey(pass)`, `deriveKey(pass, salt, iter)` | Derive the AES-GCM key from the passphrase with PBKDF2-SHA-256 (600,000 rounds, random 16-byte salt). |
+| `seal(text, kind)`, `unseal(env, key)`, `parseEnv(text)` | Encrypt into, decrypt from and validate the envelope `{fmt:'otcalc-encrypted', v:1, kind, kdf, iter, salt, iv, data}`. `parseEnv` refuses round counts outside 100,000–5,000,000, so a crafted file cannot freeze the page. |
+| `save()` | Queues an encrypted write of the current data. Writes happen in order, and the page warns before closing if one is still pending. |
+| `restore(text, pass)` | Restores an encrypted backup, asking for its passphrase if it differs from the current one, or an unencrypted backup from an older version. |
 | `normalize(o)` | Validates saved or imported data, fills in missing settings and converts older versions. Throws if the data is unusable. |
 | `limits()` | Returns the settings as they apply to this employee, for example with the stricter rules for under-18s. |
 | `holidays(y)` | Returns the Czech public holidays of a year, including the Easter dates. |

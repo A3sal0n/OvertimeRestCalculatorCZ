@@ -36,7 +36,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:640px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
 </style>
 </head>
-<body>
+<body class="locked">
 
 <style>
 header{background:var(--hd);color:var(--hdi);border-bottom:8px solid var(--red)}
@@ -48,13 +48,61 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 #banner{display:none;background:var(--amb);color:#000;padding:10px 16px;font-weight:600}
 main section{display:none;padding:24px 0 56px}
 main section.on{display:block}
+#banner button{min-height:36px;padding:4px 12px;margin:6px 6px 0 0;background:#fff;color:#000;border-color:#000}
+header #lockBtn{align-self:center;background:transparent;border:1.5px solid #c9cdd3;color:#c9cdd3;min-height:36px;padding:4px 14px;margin-bottom:8px}
+#gate{display:none;padding:32px max(16px,4vw) 56px;max-width:1240px;margin:0 auto}
+body.locked #gate{display:block}
+body.locked main,body.locked #nav,body.locked #lockBtn{display:none}
+.box{max-width:600px}.box p{max-width:65ch}
+.box form{display:grid;gap:12px;margin-top:14px}
+.warnbox{background:var(--pan);border-left:6px solid var(--red);border-radius:8px;padding:12px 16px}
+.rules{list-style:none;padding:0;margin:4px 0 0;font-size:14px}
+.rules li::before{content:'✗ ';color:var(--red);font-weight:700}
+.rules li.met::before{content:'✓ ';color:var(--grn)}
+.gerr{color:var(--red);font-weight:600;min-height:1.5em}
 </style>
 <header><div class="wrap">
 <h1>Overtime &amp; rest calculator</h1>
 <nav id="nav">
 <a href="#dashboard">Dashboard</a><a href="#log">Log hours</a><a href="#incidents">Incidents</a><a href="#weekly">Weeks</a><a href="#settings">Settings</a><a href="#about">About</a>
-</nav></div></header>
+</nav><button type="button" id="lockBtn" title="Close your data until you enter the passphrase again">Lock</button></div></header>
 <div id="banner"></div>
+
+<div id="gate">
+<p class="muted">For IT professionals employed in the Czech Republic who handle security incidents: shows how much overtime you can still work under the Czech Labour Code.</p>
+<div id="gSetup" class="box" hidden>
+<h2>Create a passphrase</h2>
+<p>The calculator encrypts everything it saves in this browser, and every backup, with your passphrase. You will need it each time you open the calculator.</p>
+<p class="warnbox"><b>Nobody can recover a forgotten passphrase.</b> Without it, your data and your backups cannot be opened. Keep it in a password manager.</p>
+<p id="gLegacy" hidden><b>Data from an earlier version of the calculator was found in this browser.</b> It will be encrypted with the new passphrase, and the unencrypted copy deleted.</p>
+<form id="gSetupF" novalidate>
+<div><label for="gNew">New passphrase</label><input type="password" id="gNew" autocomplete="new-password" aria-describedby="gRules">
+<ul class="rules" id="gRules"></ul></div>
+<div><label for="gNew2">Repeat the passphrase</label><input type="password" id="gNew2" autocomplete="new-password"></div>
+<div class="chk"><input type="checkbox" id="gShow"><label for="gShow">Show passphrase</label></div>
+<div class="gerr" id="gSetupErr" role="alert"></div>
+<div><button type="submit">Create passphrase and continue</button></div>
+</form>
+</div>
+<div id="gUnlock" class="box" hidden>
+<h2>Unlock your data</h2>
+<p>Your data is encrypted. Enter your passphrase to open it.</p>
+<form id="gUnlockF" novalidate>
+<div><label for="gPass">Passphrase</label><input type="password" id="gPass" autocomplete="current-password"></div>
+<div class="chk"><input type="checkbox" id="gShow2"><label for="gShow2">Show passphrase</label></div>
+<div class="gerr" id="gUnlockErr" role="alert"></div>
+<div><button type="submit">Unlock</button></div>
+</form>
+<details style="margin-top:24px"><summary>Forgot your passphrase?</summary>
+<p>It cannot be recovered or reset. The only way on is to erase the encrypted data in this browser and start again. You can then restore a backup, but only one made with a passphrase you remember.</p>
+<button type="button" class="danger" id="gForget">Erase all data and start over</button>
+</details>
+</div>
+<div id="gNoCrypto" class="box" hidden>
+<h2>This browser can't encrypt your data</h2>
+<p>The calculator needs the browser's built-in encryption (Web Crypto) to protect your data. Open it in a current version of Edge, Chrome or Firefox.</p>
+</div>
+</div>
 
 <main class="wrap">
 
@@ -94,7 +142,7 @@ main section.on{display:block}
 <div id="welcome" role="region" aria-labelledby="welcomeH">
 <h2 id="welcomeH">Welcome</h2>
 <p>This calculator is for IT professionals employed in the Czech Republic who work on security incidents, in consulting or in CSIRT/CIRT teams. It shows how much more overtime you can work under the Czech Labour Code, and when you must stop.</p>
-<p><b>To start:</b> enter your regular schedule and vacation on <a href="#settings">Settings</a>, then add your overtime on <a href="#log">Log hours</a>. <a href="#about">About</a> explains who the tool is for and the rules it checks. Your data stays in this browser.</p>
+<p><b>To start:</b> enter your regular schedule and vacation on <a href="#settings">Settings</a>, then add your overtime on <a href="#log">Log hours</a>. <a href="#about">About</a> explains who the tool is for and the rules it checks. Your data stays in this browser, encrypted with your passphrase.</p>
 <div class="act"><button type="button" class="sec" id="welcomeOff">Got it, hide this</button><span class="muted">It also disappears once you log your first entry.</span></div>
 </div>
 <div class="asof">
@@ -229,12 +277,25 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
 <div class="scroll" style="max-height:320px;margin-top:10px"><table id="dofT"><tbody></tbody></table></div>
 </div>
 <div class="card"><h3>Your data</h3>
-<p class="muted">Everything is stored only in this browser, on this computer. Export a backup now and then — clearing browser data deletes it.</p>
+<p class="muted">Everything is stored only in this browser, on this computer, encrypted with your passphrase. Backups are encrypted with it too. Export a backup now and then — clearing browser data deletes your data.</p>
 <div class="acts"><button type="button" id="exJson">Export backup</button><button type="button" class="sec" id="copyJson">Copy backup</button></div>
 <div class="acts" style="margin-top:14px;align-items:end"><div style="flex:1 1 180px"><label for="csvF">CSV format</label><select id="csvF"><option value="cs">Czech Excel (; and 1,5)</option><option value="en">International (, and 1.5)</option></select></div><button type="button" class="sec" id="exCsv">Export entries as CSV</button></div>
+<p class="muted" style="margin-top:6px">CSV files are <b>not encrypted</b>, so spreadsheets can open them. Delete them when you no longer need them.</p>
 <div style="margin-top:14px"><label for="imFile">Restore from a backup file</label><input type="file" id="imFile" accept=".json,application/json"></div>
 <div style="margin-top:10px"><label for="imTxt">…or paste backup text</label><textarea id="imTxt"></textarea><button type="button" class="sec" id="imGo" style="margin-top:8px">Restore pasted backup</button></div>
+<div id="imPassBox" hidden style="margin-top:10px"><label for="imPass">Passphrase of this backup</label><input type="password" id="imPass" autocomplete="off"><p class="muted" style="margin:4px 0 8px">This backup was made with a different passphrase. Once restored, it is stored with your current one.</p><div class="acts"><button type="button" class="sec" id="imPassGo">Restore with this passphrase</button><button type="button" class="link" id="imPassNo">Cancel</button></div></div>
 <div style="margin-top:18px"><button type="button" class="danger" id="reset">Erase all data</button></div>
+</div>
+<div class="card"><h3>Passphrase</h3>
+<p class="muted">Your data and backups are encrypted with AES-256-GCM. The key comes from your passphrase (PBKDF2-SHA-256, 600,000 rounds) and stays in memory only while the calculator is unlocked. It locks itself after 15 minutes without activity. Changing the passphrase re-encrypts the data in this browser; backups made before still need the old passphrase.</p>
+<form id="pwF" novalidate class="box" style="display:grid;gap:10px">
+<div><label for="pwOld">Current passphrase</label><input type="password" id="pwOld" autocomplete="current-password"></div>
+<div><label for="pwNew">New passphrase</label><input type="password" id="pwNew" autocomplete="new-password" aria-describedby="pwRules"><ul class="rules" id="pwRules"></ul></div>
+<div><label for="pwNew2">Repeat the new passphrase</label><input type="password" id="pwNew2" autocomplete="new-password"></div>
+<div class="chk"><input type="checkbox" id="pwShow"><label for="pwShow">Show passphrases</label></div>
+<div class="gerr" id="pwErr" role="alert"></div>
+<div class="acts"><button type="submit" class="sec">Change passphrase</button><button type="button" class="sec" id="lockNow">Lock now</button></div>
+</form>
 </div>
 </div>
 </section>
@@ -250,7 +311,7 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
 <li>Would the overtime I am planning fit?</li>
 </ul>
 <p><b>It is meant for employees under a Czech employment contract.</b> It does not fit self-employed contractors (OSVČ), does not model work under DPP or DPČ agreements, and does not apply other countries' rules. Anyone covered by the Czech Labour Code can use it, although the wording assumes incident response work.</p>
-<p class="note"><b>A planning aid, not legal advice or an official timesheet.</b> If it differs from your employer's records, internal rules or collective agreement, check with your employer and adjust Settings to match. Your data is stored only in this browser on this computer; nothing is sent anywhere. Use Settings → Export backup to keep a copy.</p>
+<p class="note"><b>A planning aid, not legal advice or an official timesheet.</b> If it differs from your employer's records, internal rules or collective agreement, check with your employer and adjust Settings to match. Your data is stored only in this browser on this computer, encrypted with your passphrase; nothing is sent anywhere. Use Settings → Export backup to keep a copy. Encryption protects the stored data and backups, not a computer that is already infected or left unlocked, so keep confidential customer details out of incident names and notes where you can.</p>
 <p class="muted">Version <span id="appVer"></span>. Updates, the full guide and the source: <a href="https://github.com/A3sal0n/OvertimeRestCalculatorCZ" target="_blank" rel="noopener noreferrer">github.com/A3sal0n/OvertimeRestCalculatorCZ</a></p>
 <h2 style="margin-top:28px">Rules this calculator checks</h2>
 <p>Defaults follow the Czech Labour Code (zákoník práce, 262/2006 Sb.) for a full-time employee over 18. The numbers can be changed on Settings.</p>
@@ -290,8 +351,8 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.tHead?t.tHead.rows[0].cells[i]?.textContent||'':''}}).observe(document,{childList:true,subtree:true})</script>
 <script>
 {
-const KEY='otcalc.v1', H=36e5, TOL=1000, EPS=1e-6;
-const APP_VERSION='2026.12.1 (20 December 2026)';
+const LEGACY='otcalc.v1', VAULT='otcalc.vault', H=36e5, TOL=1000, EPS=1e-6; // LEGACY: unencrypted data of versions before 2026.12.2
+const APP_VERSION='2026.12.2 (20 December 2026)';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -356,11 +417,53 @@ function normalize(o){
     entries:obj(o.entries).map(e=>({id:id(e.id),inc:str(e.inc),date:str(e.date),time:okTime(e.time)?e.time:'',hours:num(e.hours,0),basis:e.basis==='Agreed'?'Agreed':'Ordered',brk:opt(e.brk),comp:num(e.comp,0),emer:e.emer===true,why91:WHY91.some(w=>w[0]===e.why91)?e.why91:'',notes:str(e.notes),created:num(e.created,0)}))};
 }
 
-let S, canSave=true, unreadable=false, stored=null; // stored: the text this tab last read or wrote
-try{const raw=stored=localStorage.getItem(KEY);if(raw)try{S=normalize(JSON.parse(raw))}catch(e){unreadable=true;localStorage.setItem(KEY+'.broken',raw)}}catch(e){canSave=false}
-if(!S)S=defaults();
-const save=()=>{try{const t=JSON.stringify(S);localStorage.setItem(KEY,t);stored=t;canSave=true}catch(e){canSave=false}banner()};
-const banner=()=>{const b=$('#banner');b.style.display=canSave&&!unreadable?'none':'block';b.textContent=!canSave?'This browser is not letting the page save data. Use Settings → Export backup before you close it.':'The saved data could not be read, so the calculator started empty. The old data is kept in this browser under '+KEY+'.broken. You can restore a backup on Settings.'};
+/* ---------- encryption ----------
+   Everything saved, and every backup, is encrypted with AES-256-GCM. The key is derived from the
+   passphrase with PBKDF2-SHA-256, lives only in memory and cannot be exported. Each write uses a new
+   random IV. Format: {fmt:'otcalc-encrypted',v:1,kind,kdf,iter,salt,iv,data}, binary fields in base64. */
+const KDF_ITER=600000; // OWASP 2023 recommendation for PBKDF2-HMAC-SHA-256
+const te=new TextEncoder(), td=new TextDecoder();
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const canCrypt=()=>!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
+async function deriveKey(pass,salt,iter){
+  const base=await crypto.subtle.importKey('raw',te.encode(pass.normalize('NFC')),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function newKey(pass){const salt=crypto.getRandomValues(new Uint8Array(16)), key=await deriveKey(pass,salt,KDF_ITER);return {key,salt:b64(salt),iter:KDF_ITER}}
+async function seal(text,kind,K=KEYC){
+  const iv=crypto.getRandomValues(new Uint8Array(12)), ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},K.key,te.encode(text)));
+  return JSON.stringify({fmt:'otcalc-encrypted',v:1,kind,kdf:'PBKDF2-SHA-256',iter:K.iter,salt:K.salt,iv:b64(iv),data:b64(ct)});
+}
+/* Returns the parsed envelope, or null if the text is not one. Limits on iter keep a crafted file from freezing the page. */
+function parseEnv(t){
+  let o;try{o=JSON.parse(t)}catch(e){return null}
+  if(!o||o.fmt!=='otcalc-encrypted'||o.v!==1||typeof o.salt!=='string'||typeof o.iv!=='string'||typeof o.data!=='string'||!Number.isInteger(o.iter)||o.iter<100000||o.iter>5000000)return null;
+  try{o.saltB=unb64(o.salt);o.ivB=unb64(o.iv);o.dataB=unb64(o.data)}catch(e){return null}
+  return o.saltB.length>=16&&o.ivB.length===12&&o.dataB.length>16?o:null;
+}
+const unseal=async(env,key)=>td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:env.ivB},key,env.dataB));
+const sameKey=env=>env.salt===KEYC.salt&&env.iter===KEYC.iter;
+/* Passphrase rules: at least 20 characters with uppercase, lowercase, a number and a special character. */
+const PASS_RULES=[['At least 20 characters',p=>[...p].length>=20],['An uppercase letter',p=>/\p{Lu}/u.test(p)],['A lowercase letter',p=>/\p{Ll}/u.test(p)],['A number',p=>/\p{Nd}/u.test(p)],['A special character, such as ! ? # % - _ *',p=>/[^\p{L}\p{N}\s]/u.test(p)]];
+const passMissing=p=>PASS_RULES.filter(([,f])=>!f(p)).map(([t])=>t.split(',')[0].toLowerCase());
+const showRules=(ul,p)=>{ul.innerHTML=PASS_RULES.map(([t,f])=>'<li'+(f(p)?' class="met"':'')+'>'+t+'</li>').join('')};
+
+let S=defaults(), KEYC=null, canSave=true, unreadable=false, legacyFound=false, stored=null; // stored: the encrypted text this tab last read or wrote
+/* Saving is asynchronous: writes are queued so that the newest state always ends up stored, in order. */
+let pending=null, writing=null;
+const flushed=()=>writing||Promise.resolve();
+const save=()=>{if(!KEYC)return;pending=JSON.stringify(S);if(!writing)writing=flush()};
+async function flush(){
+  try{while(pending!=null){const t=pending;pending=null;let blob;try{blob=await seal(t,'data')}catch(e){canSave=false;continue}try{localStorage.setItem(VAULT,blob);stored=blob;canSave=true}catch(e){canSave=false}}}
+  finally{writing=null;banner()}
+}
+addEventListener('beforeunload',e=>{if(writing||pending!=null){e.preventDefault();e.returnValue=''}});
+const banner=()=>{
+  const b=$('#banner'), msg=!canSave?'This browser is not letting the page save data. Use Settings → Export backup before you close it.':unreadable?'The saved data could not be read, so the calculator started empty. The old data is kept, still encrypted, in this browser under '+VAULT+'.broken. You can restore a backup on Settings.':legacyFound&&KEYC?'An older version of this calculator has saved unencrypted data in this browser. ':'';
+  b.style.display=msg?'block':'none'; b.textContent=msg;
+  if(msg&&legacyFound&&canSave&&!unreadable)b.insertAdjacentHTML('beforeend','<button type="button" class="sec" data-legacy="use">Use it instead of the current data</button> <button type="button" class="sec" data-legacy="del">Delete it</button>');
+};
 
 /* ---------- engine ----------
    build()     timeline of all work, with totals and problems
@@ -999,14 +1102,139 @@ $('#dofT').addEventListener('click',ev=>{
 
 const download=(name,text,type)=>{try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){toast('Download blocked here — use Copy backup')}};
 const stamp=()=>dstr(Date.now());
-$('#exJson').addEventListener('click',()=>download('overtime-backup-'+stamp()+'.json',JSON.stringify(S,null,1),'application/json'));
-$('#copyJson').addEventListener('click',async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Backup copied — paste it into a file or e-mail to yourself')}catch(e){$('#imTxt').value=t;$('#imTxt').select();toast('Copy blocked — the backup is in the box below, select and copy it')}});
+const backup=async()=>{try{return await seal(JSON.stringify(S),'backup')}catch(e){toast('The backup could not be encrypted');return null}};
+$('#exJson').addEventListener('click',async()=>{const t=await backup();if(t)download('overtime-backup-encrypted-'+stamp()+'.json',t,'application/json')});
+$('#copyJson').addEventListener('click',async()=>{const t=await backup();if(!t)return;try{await navigator.clipboard.writeText(t);toast('Backup copied — paste it into a file or e-mail to yourself')}catch(e){$('#imTxt').value=t;$('#imTxt').select();toast('Copy blocked — the backup is in the box below, select and copy it')}});
 $('#exCsv').addEventListener('click',()=>{const M=build();const cs=$('#csvF').value==='cs', sep=cs?';':',', q=v=>'"'+String(v??'').replace(/"/g,'""')+'"', n=v=>cs?String(v).replace('.',','):String(v), txt=v=>/^[=+\-@\t\r]/.test(v)?"'"+v:v; // a leading ' stops spreadsheets from running text as a formula
   const lines=[['Incident','Incident name','Date','Start used','Start assumed','End','Hours','Break (min)','Time off (h)','Basis','Emergency','Rest-day reason','Notes','Status','Remarks'].map(q).join(sep)];for(const e of S.entries){const b=M.byId[e.id];lines.push([txt(e.inc),txt(incName(e.inc)),e.date,b?dstr(b.start)+' '+tstr(b.start):'',b&&b.assumed?'yes':'no',b?dstr(b.end)+' '+tstr(b.end):'',n(e.hours),e.brk??'',n(e.comp||0),e.basis,e.emer?'yes':'no',e.why91?'§91'+WHY91.find(w=>w[0]===e.why91)[1].split(' ')[0]:'',txt(e.notes),b?(b.issues.join(' | ')||'OK'):'Invalid',b?b.notes.join(' | '):''].map(q).join(sep))}download('overtime-entries-'+stamp()+'.csv','\ufeff'+lines.join('\r\n'),'text/csv')});
 const swap=n=>{S=n;ver=null;resetLogForm();save();renderSettings();render()};
-const restore=txt=>{let n;try{n=normalize(JSON.parse(txt))}catch(e){toast('That is not a complete backup from this calculator. Your data was not changed.');return}const old=S;swap(n);toast('Backup restored',()=>swap(old))};
-$('#imFile').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(restore);ev.target.value=''});
+/* Restores an encrypted backup, or an unencrypted one from a version before 2026.12.2. A backup made with
+   another passphrase asks for that passphrase; the text waits in heldBackup meanwhile. */
+let heldBackup=null;
+const passBox=on=>{$('#imPassBox').hidden=!on;$('#imPass').value='';if(on)$('#imPass').focus();else heldBackup=null};
+async function restore(txt,pass){
+  const bad='That is not a complete backup from this calculator. Your data was not changed.';
+  let n, plain=false; const env=parseEnv(txt);
+  if(env){
+    let key=KEYC.key;
+    if(!sameKey(env)){
+      if(pass==null){heldBackup=txt;passBox(true);toast('This backup was made with a different passphrase. Enter it under the restore box.');return}
+      try{key=await deriveKey(pass,env.saltB,env.iter)}catch(e){toast(bad);return}
+    }
+    let t;try{t=await unseal(env,key)}catch(e){toast(pass==null?'This backup could not be decrypted. Your data was not changed.':'That passphrase does not open this backup. Your data was not changed.');if(pass!=null)$('#imPass').select();return}
+    try{n=normalize(JSON.parse(t))}catch(e){toast(bad);return}
+  } else {
+    try{const o=JSON.parse(txt);if(o&&o.fmt==='otcalc-encrypted'){toast(o.v>1?'This backup was made by a newer version of the calculator. Your data was not changed.':bad);return}n=normalize(o);plain=true}catch(e){toast(bad);return}
+  }
+  passBox(false);
+  const old=S;swap(n);toast(plain?'Unencrypted backup restored. It is now stored encrypted; delete the old backup file.':'Backup restored',()=>swap(old));
+}
+$('#imFile').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(t=>restore(t));ev.target.value=''});
 $('#imGo').addEventListener('click',()=>restore($('#imTxt').value));
+$('#imPassGo').addEventListener('click',()=>{if(heldBackup)restore(heldBackup,$('#imPass').value)});
+$('#imPass').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#imPassGo').click()}});
+$('#imPassNo').addEventListener('click',()=>passBox(false));
+$('#banner').addEventListener('click',ev=>{
+  const a=ev.target.dataset&&ev.target.dataset.legacy;if(!a)return;
+  let raw=null;try{raw=localStorage.getItem(LEGACY)}catch(e){}
+  if(a==='use'&&raw)restore(raw);
+  try{localStorage.removeItem(LEGACY);localStorage.removeItem(LEGACY+'.broken')}catch(e){}
+  legacyFound=false;banner();if(a==='del')toast('Unencrypted data deleted');
+});
+
+/* ---------- passphrase: create, unlock, change, lock ---------- */
+const gate=id=>{for(const g of ['gSetup','gUnlock','gNoCrypto'])$('#'+g).hidden=g!==id;const f=$('#'+id+' input[type=password]');if(f)f.focus()};
+const busy=(btn,on,txt)=>{btn.disabled=on;if(txt)btn.textContent=txt};
+const showPass=(box,ids)=>$(box).addEventListener('change',ev=>{for(const i of ids)$('#'+i).type=ev.target.checked?'text':'password'});
+showPass('#gShow',['gNew','gNew2']); showPass('#gShow2',['gPass']); showPass('#pwShow',['pwOld','pwNew','pwNew2']);
+$('#gNew').addEventListener('input',ev=>showRules($('#gRules'),ev.target.value.normalize('NFC')));
+$('#pwNew').addEventListener('input',ev=>showRules($('#pwRules'),ev.target.value.normalize('NFC')));
+/* Checks a new passphrase and its repetition; returns an error text or ''. */
+function passError(p,p2){
+  const m=passMissing(p);
+  if(m.length)return 'The passphrase still needs: '+m.join(', ')+'.';
+  if(p!==p2)return 'The two passphrases are not the same.';
+  return '';
+}
+let gateEnv=null, gateRaw=null;
+async function boot(){
+  let note='';try{note=sessionStorage.getItem('otcalc.note')||'';sessionStorage.removeItem('otcalc.note')}catch(e){}
+  if(!canCrypt()){gate('gNoCrypto');return}
+  let raw=null;try{raw=localStorage.getItem(VAULT)}catch(e){canSave=false}
+  if(raw){
+    const env=parseEnv(raw);
+    if(env){gateEnv=env;gateRaw=raw;$('#gUnlockErr').textContent=note;gate('gUnlock');return}
+    try{localStorage.setItem(VAULT+'.broken',raw);localStorage.removeItem(VAULT)}catch(e){}unreadable=true;
+  }
+  let old=null;try{old=localStorage.getItem(LEGACY)}catch(e){}
+  $('#gLegacy').hidden=!old; showRules($('#gRules'),''); gate('gSetup');
+}
+$('#gSetupF').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const p=$('#gNew').value.normalize('NFC'), err=passError(p,$('#gNew2').value.normalize('NFC')), btn=ev.submitter||$('#gSetupF button');
+  $('#gSetupErr').textContent=err;if(err)return;
+  busy(btn,true,'Encrypting…');
+  try{KEYC=await newKey(p)}catch(e){$('#gSetupErr').textContent='The key could not be created in this browser.';busy(btn,false,'Create passphrase and continue');return}
+  // data of versions before 2026.12.2 is moved into the encrypted store and the plain copy removed
+  let old=null, broken=null;try{old=localStorage.getItem(LEGACY);broken=localStorage.getItem(LEGACY+'.broken')}catch(e){}
+  if(old){try{S=normalize(JSON.parse(old))}catch(e){broken=old;unreadable=true}}
+  save(); await flushed();
+  if(broken)try{localStorage.setItem(VAULT+'.broken',await seal(broken,'broken'))}catch(e){}
+  if(canSave)try{localStorage.removeItem(LEGACY);localStorage.removeItem(LEGACY+'.broken')}catch(e){}
+  $('#gNew').value=$('#gNew2').value='';busy(btn,false,'Create passphrase and continue');
+  start();
+});
+$('#gUnlockF').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const p=$('#gPass').value.normalize('NFC'), btn=ev.submitter||$('#gUnlockF button'), err=$('#gUnlockErr');
+  if(!p){err.textContent='Enter your passphrase.';return}
+  busy(btn,true,'Unlocking…');err.textContent='';
+  let key, t;
+  try{key=await deriveKey(p,gateEnv.saltB,gateEnv.iter);t=await unseal(gateEnv,key)}
+  catch(e){busy(btn,false,'Unlock');err.textContent='That passphrase is not right.';$('#gPass').select();return}
+  KEYC={key,salt:gateEnv.salt,iter:gateEnv.iter}; stored=gateRaw;
+  try{S=normalize(JSON.parse(t))}catch(e){unreadable=true;try{localStorage.setItem(VAULT+'.broken',gateRaw)}catch(x){}S=defaults();save()}
+  $('#gPass').value='';busy(btn,false,'Unlock');
+  start();
+});
+let forgetArmed=false;
+$('#gForget').addEventListener('click',ev=>{
+  if(!forgetArmed){forgetArmed=true;ev.target.textContent='Click again to erase everything';setTimeout(()=>{forgetArmed=false;ev.target.textContent='Erase all data and start over'},5000);return}
+  try{localStorage.removeItem(VAULT);localStorage.removeItem(VAULT+'.broken')}catch(e){}
+  location.reload();
+});
+/* Locking reloads the page: the key and the data then exist nowhere but in the encrypted store. */
+let locking=false;
+async function lock(note){if(locking)return;locking=true;await flushed();try{if(note)sessionStorage.setItem('otcalc.note',note)}catch(e){}location.reload()}
+$('#lockBtn').addEventListener('click',()=>lock());
+$('#lockNow').addEventListener('click',()=>lock());
+/* Auto-lock after 15 minutes without keyboard, mouse, touch or scroll activity in this tab.
+   Checked every 15 s and when the tab becomes visible again, so a sleeping computer locks on wake. */
+const IDLE_MIN=15;
+let lastActive=Date.now();
+for(const t of ['pointerdown','pointermove','keydown','wheel','touchstart','scroll'])addEventListener(t,()=>{lastActive=Date.now()},{capture:true,passive:true});
+const idleCheck=()=>{if(KEYC&&Date.now()-lastActive>=IDLE_MIN*60000)lock('Locked after '+IDLE_MIN+' minutes without activity.')};
+setInterval(idleCheck,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)idleCheck()});
+$('#pwF').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const o=$('#pwOld').value.normalize('NFC'), p=$('#pwNew').value.normalize('NFC'), out=$('#pwErr'), btn=ev.submitter||$('#pwF button');
+  let err=passError(p,$('#pwNew2').value.normalize('NFC'));
+  if(!err&&p===o)err='The new passphrase must be different from the current one.';
+  out.textContent=err;if(err)return;
+  busy(btn,true,'Changing…');
+  try{ // the current passphrase must open a fresh check value sealed with the key in use
+    const probe=parseEnv(await seal('check','check')), k=await deriveKey(o,probe.saltB,probe.iter);
+    await unseal(probe,k);
+  }catch(e){busy(btn,false,'Change passphrase');out.textContent='The current passphrase is not right.';$('#pwOld').select();return}
+  await flushed();
+  try{KEYC=await newKey(p)}catch(e){busy(btn,false,'Change passphrase');out.textContent='The new key could not be created.';return}
+  save();await flushed();
+  let br=null;try{br=localStorage.getItem(VAULT+'.broken')}catch(e){}
+  if(br)try{localStorage.removeItem(VAULT+'.broken')}catch(e){} // it can no longer be opened with the new passphrase
+  for(const i of ['pwOld','pwNew','pwNew2'])$('#'+i).value='';showRules($('#pwRules'),'');busy(btn,false,'Change passphrase');
+  toast('Passphrase changed. Backups made before still need the old passphrase, so export a new one.');
+});
 let armed=false;$('#reset').addEventListener('click',ev=>{if(!armed){armed=true;ev.target.textContent='Click again to erase everything';setTimeout(()=>{armed=false;ev.target.textContent='Erase all data'},5000);return}armed=false;ev.target.textContent='Erase all data';const old=S;swap(defaults());toast('All data erased',()=>swap(old))});
 
 /* ---------- what-if ---------- */
@@ -1039,22 +1267,35 @@ $('#welcomeOff').addEventListener('click',()=>{try{localStorage.setItem(WELCOME_
 $('#asof').addEventListener('change',render);
 $('#asofNow').addEventListener('click',()=>{$('#asof').value='';render()});
 document.addEventListener('click',ev=>{const t=ev.target;if(t.matches&&t.matches('input[type=date],input[type=time],input[type=datetime-local]')){try{t.showPicker()}catch(e){}}});
-/* Takes over changes made in another tab, so that two open tabs never overwrite each other. */
-function sync(){
-  let raw; try{raw=localStorage.getItem(KEY)}catch(e){return}
+/* Takes over changes made in another tab, so that two open tabs never overwrite each other.
+   If the other tab changed the passphrase or erased everything, this tab locks. */
+let syncing=false;
+async function sync(){
+  if(!KEYC||syncing||writing)return;
+  let raw; try{raw=localStorage.getItem(VAULT)}catch(e){return}
   if(raw===stored)return;
-  try{S=raw?normalize(JSON.parse(raw)):defaults()}catch(e){return}
-  stored=raw; ver=null; if(editId&&!S.entries.some(e=>e.id===editId))resetLogForm();
-  renderSettings();render();toast('Updated with the changes from another tab');
+  if(!raw){lock('The data was erased in another tab.');return}
+  const env=parseEnv(raw);if(!env)return;
+  if(!sameKey(env)){lock('The passphrase was changed in another tab. Unlock with the new passphrase.');return}
+  syncing=true;
+  try{
+    let n;try{n=normalize(JSON.parse(await unseal(env,KEYC.key)))}catch(e){return}
+    if(localStorage.getItem(VAULT)!==raw||writing)return; // changed again meanwhile: the next event takes it
+    S=n; stored=raw; ver=null; if(editId&&!S.entries.some(e=>e.id===editId))resetLogForm();
+    renderSettings();render();toast('Updated with the changes from another tab');
+  }finally{syncing=false}
 }
-addEventListener('storage',e=>{if(e.key===KEY||e.key===null)sync();if(e.key===WELCOME_KEY)renderWelcome()});
+const checkLegacy=()=>{try{legacyFound=localStorage.getItem(LEGACY)!=null}catch(e){}banner()};
+addEventListener('storage',e=>{if(!KEYC)return;if(e.key===VAULT||e.key===null)sync();if(e.key===LEGACY)checkLegacy();if(e.key===WELCOME_KEY)renderWelcome()});
 addEventListener('focus',sync); document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-setInterval(()=>{if(!$('#asof').value&&document.visibilityState==='visible')tick()},60000);
+setInterval(()=>{if(KEYC&&!$('#asof').value&&document.visibilityState==='visible')tick()},60000);
 
 $('#lDate').value=dstr(Date.now()); $('#wDate').value=dstr(Date.now());
 $('#lWhy').innerHTML=WHY91.map(([k,t])=>'<option value="'+k+'">'+esc(t)+'</option>').join('');
 $('#appVer').textContent=APP_VERSION;
-renderSettings(); route(); render(); banner();
+/* Runs once the data is unlocked; until then the page shows only the passphrase screen. */
+function start(){lastActive=Date.now();document.body.classList.remove('locked');renderSettings();route();render();checkLegacy()}
+boot();
 }
 </script>
 </body>
