@@ -10,9 +10,31 @@ You log overtime per incident. The tool combines it with your regular schedule a
 
 > This is a planning aid, not legal advice or an official timesheet. Read [Known limitations](#known-limitations) before you rely on its numbers.
 
+## Who it's for
+
+The tool is built for **IT professionals employed in the Czech Republic who handle security incidents**: incident responders at consulting firms and members of CSIRT or CIRT teams.
+
+Incident response work fits badly into a regular working day:
+
+- An incident can start at any hour and run for days, often straight after a full regular shift.
+- Several incidents can run at once, sometimes for different customers.
+- Work spills into nights, weekends and public holidays.
+- It is easy to lose track of rest, weekly overtime and the yearly total while you are busy.
+
+The tool helps you see, at any moment, how much more you can legally work, and keep a per-incident record of your hours for your own planning and for timesheets.
+
+**It is meant for employees under a Czech employment contract,** because it applies the Czech Labour Code. Keep this in mind:
+
+- **It does not fit self-employed contractors** (OSVČ, working on a trade licence). The Labour Code's working-time rules don't apply to them.
+- **It does not model work under DPP or DPČ agreements.**
+- **It does not apply other countries' rules.** If you work for a Czech employer from abroad, or for a foreign employer, other rules may apply.
+- **Anyone covered by the Czech Labour Code can use it,** although the wording and the incident register assume incident response work.
+
+The same explanation is on the tool's **About** page, so a copy of the HTML file passed on without this README still says who it is for.
+
 ## Getting started
 
-1. Download [Overtime-rest-calculator_2026.html](Overtime-rest-calculator_2026.html) and open it in a current desktop browser. There is nothing to install, and it works offline.
+1. Download [Overtime-rest-calculator_2026.html](Overtime-rest-calculator_2026.html) and open it in a current desktop browser. There is nothing to install, and it works offline. On first open, a welcome note on the Dashboard points you to the next steps. It disappears when you hide it or log your first entry.
 2. In **Settings**, enter your regular schedule and add your vacation. The default schedule is Mon–Fri 09:00–17:30 with a 30-minute break. Czech public holidays are already included.
 3. Also in **Settings**, check the three switches: breaks, shortened rest and special protection. See [Settings that change the rules](#settings-that-change-the-rules).
 4. In **Log hours**, add your overtime. You can create the incident from the same form.
@@ -27,7 +49,7 @@ You log overtime per incident. The tool combines it with your regular schedule a
 | **Incidents** | Register of incidents with customer, status, closing date and hours worked. |
 | **Weeks** | Regular and overtime hours, longest rest and rule status for each week. |
 | **Settings** | Limits, special protection, regular schedules, days off, backup, restore, CSV export and erase. |
-| **Rules** | Short explanation of the rules and the model, inside the tool. |
+| **About** | Who the tool is for and who it doesn't fit, the disclaimer, the version and a link to this repository, followed by a short explanation of the rules and the model. Called **Rules** in earlier versions; old `#help` links still open it. |
 
 ### Reading the Dashboard
 
@@ -103,7 +125,7 @@ The law does not limit regular shift plus overtime to 12 h; daily rest and break
 
 ## Your data
 
-- Everything is stored in this browser's local storage under the key `otcalc.v1`. Nothing is sent anywhere.
+- Everything is stored in this browser's local storage under the key `otcalc.v1`. Nothing is sent anywhere. Hiding the welcome note is remembered separately under `otcalc.welcomed`, so it is not part of backups.
 - Data does not move between browsers or computers, and clearing browser data deletes it. Use **Settings → Export backup** regularly.
 - If the tool is open in several tabs, each takes over the others' changes when you switch to it.
 - A restore checks the file first. If it is incomplete, your current data stays as it is. Backups from older versions still work.
@@ -146,6 +168,8 @@ The tool is one HTML file with inline CSS and plain JavaScript, with no dependen
 | `evaluate(M, T)` | Calculates available hours, stop time, breaks and limiting rule at time `T`. |
 | `checkPlan(rec, M0)` | Lists the problems a planned entry would have or cause, using a full rebuild. |
 | `render()` | Redraws the Dashboard, Log hours, Incidents and Weeks pages after each change. `tick()` does the same every minute, without the log, when no check time is set. |
+| `renderWelcome()` | Shows the first-run welcome note while nothing is logged and the note has not been hidden. |
+| `APP_VERSION` | The version shown on the About page. Update it with each release. |
 
 `evaluate` and `checkPlan` work separately, `trial` on part of the timeline and `checkPlan` on all of it. Comparing them on random data is a good way to test changes.
 

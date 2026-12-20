@@ -52,7 +52,7 @@ main section.on{display:block}
 <header><div class="wrap">
 <h1>Overtime &amp; rest calculator</h1>
 <nav id="nav">
-<a href="#dashboard">Dashboard</a><a href="#log">Log hours</a><a href="#incidents">Incidents</a><a href="#weekly">Weeks</a><a href="#settings">Settings</a><a href="#help">Rules</a>
+<a href="#dashboard">Dashboard</a><a href="#log">Log hours</a><a href="#incidents">Incidents</a><a href="#weekly">Weeks</a><a href="#settings">Settings</a><a href="#about">About</a>
 </nav></div></header>
 <div id="banner"></div>
 
@@ -86,8 +86,17 @@ main section.on{display:block}
 .blk{margin-top:28px}
 .wif{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:end}
 #wifOut{margin-top:12px;font-weight:600}
+#welcome{display:none;background:var(--pan);border-left:6px solid var(--blue);border-radius:8px;padding:14px 18px;margin-bottom:20px}
+#welcome p{margin:0 0 8px;max-width:80ch}
+#welcome .act{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 </style>
 <section id="dashboard">
+<div id="welcome" role="region" aria-labelledby="welcomeH">
+<h2 id="welcomeH">Welcome</h2>
+<p>This calculator is for IT professionals employed in the Czech Republic who work on security incidents, in consulting or in CSIRT/CIRT teams. It shows how much more overtime you can work under the Czech Labour Code, and when you must stop.</p>
+<p><b>To start:</b> enter your regular schedule and vacation on <a href="#settings">Settings</a>, then add your overtime on <a href="#log">Log hours</a>. <a href="#about">About</a> explains who the tool is for and the rules it checks. Your data stays in this browser.</p>
+<div class="act"><button type="button" class="sec" id="welcomeOff">Got it, hide this</button><span class="muted">It also disappears once you log your first entry.</span></div>
+</div>
 <div class="asof">
 <div><label for="asof">Check as of</label><input type="datetime-local" id="asof" min="2000-01-01T00:00" max="2099-12-31T23:59"></div>
 <button class="sec" id="asofNow" type="button">Now</button>
@@ -230,9 +239,20 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
 </div>
 </section>
 
-<style>#help p,#help li{max-width:75ch}#help li{margin-bottom:6px}</style>
-<section id="help">
-<h2>Rules this calculator checks</h2>
+<style>#about p,#about li{max-width:75ch}#about li{margin-bottom:6px}#about .note{background:var(--pan);border-radius:8px;padding:12px 16px;max-width:75ch}</style>
+<section id="about">
+<h2>What this is and who it's for</h2>
+<p>This calculator is built for <b>IT professionals employed in the Czech Republic who handle security incidents</b>: incident responders at consulting firms and members of CSIRT or CIRT teams. Incidents start at any hour, run for days, overlap across customers and spill into nights, weekends and holidays. The tool keeps track of rest and overtime limits so you don't have to.</p>
+<p>You log overtime per incident. The calculator combines it with your regular schedule and answers three questions:</p>
+<ul>
+<li>How long can I keep working now, and when must I stop?</li>
+<li>Does the overtime I already logged break a rule, or make my next regular shift illegal?</li>
+<li>Would the overtime I am planning fit?</li>
+</ul>
+<p><b>It is meant for employees under a Czech employment contract.</b> It does not fit self-employed contractors (OSVČ), does not model work under DPP or DPČ agreements, and does not apply other countries' rules. Anyone covered by the Czech Labour Code can use it, although the wording assumes incident response work.</p>
+<p class="note"><b>A planning aid, not legal advice or an official timesheet.</b> If it differs from your employer's records, internal rules or collective agreement, check with your employer and adjust Settings to match. Your data is stored only in this browser on this computer; nothing is sent anywhere. Use Settings → Export backup to keep a copy.</p>
+<p class="muted">Version <span id="appVer"></span>. Updates, the full guide and the source: <a href="https://github.com/A3sal0n/OvertimeRestCalculatorCZ" target="_blank" rel="noopener noreferrer">github.com/A3sal0n/OvertimeRestCalculatorCZ</a></p>
+<h2 style="margin-top:28px">Rules this calculator checks</h2>
 <p>Defaults follow the Czech Labour Code (zákoník práce, 262/2006 Sb.) for a full-time employee over 18. The numbers can be changed on Settings.</p>
 <ul>
 <li><b>Daily rest (§90):</b> at least 11 h of continuous rest within each 24 consecutive hours. The calculator measures the 24 h from the start of each shift, so shift and overtime together must end within 13 h of when they started.</li>
@@ -271,6 +291,7 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
 <script>
 {
 const KEY='otcalc.v1', H=36e5, TOL=1000, EPS=1e-6;
+const APP_VERSION='2026.12.1 (20 December 2026)';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -1003,12 +1024,18 @@ $('#wif').addEventListener('submit',ev=>{
 });
 
 /* ---------- routing & render ---------- */
-const TABS=['dashboard','log','incidents','weekly','settings','help'];
-function route(){const h=location.hash.slice(1),t=TABS.includes(h)?h:'dashboard';for(const x of TABS)$('#'+x).classList.toggle('on',x===t);for(const a of $$('#nav a')){if(a.getAttribute('href')==='#'+t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}if(t==='settings')renderSettings()}
+const TABS=['dashboard','log','incidents','weekly','settings','about'];
+/* #help was the old name of the About page; old links still work. */
+function route(){let h=location.hash.slice(1);if(h==='help')h='about';const t=TABS.includes(h)?h:'dashboard';for(const x of TABS)$('#'+x).classList.toggle('on',x===t);for(const a of $$('#nav a')){if(a.getAttribute('href')==='#'+t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}if(t==='settings')renderSettings()}
 addEventListener('hashchange',route);
 /* The minute tick leaves the log form and table alone: they do not depend on the time. */
 function tick(){const M=build();renderDash(M);renderInc(M);renderWeeks(M)}
-function render(){fillIncSelects();const M=build();renderDash(M);renderLog(M);renderInc(M);renderWeeks(M);}
+function render(){fillIncSelects();const M=build();renderDash(M);renderLog(M);renderInc(M);renderWeeks(M);renderWelcome()}
+/* First-run note: shown until it is dismissed or the first entry is logged. Kept outside the data so backups don't carry it. */
+const WELCOME_KEY='otcalc.welcomed';
+function welcomed(){try{return localStorage.getItem(WELCOME_KEY)==='1'}catch(e){return false}}
+function renderWelcome(){$('#welcome').style.display=S.entries.length||welcomed()?'none':'block'}
+$('#welcomeOff').addEventListener('click',()=>{try{localStorage.setItem(WELCOME_KEY,'1')}catch(e){}$('#welcome').style.display='none';$('#asof').focus()});
 $('#asof').addEventListener('change',render);
 $('#asofNow').addEventListener('click',()=>{$('#asof').value='';render()});
 document.addEventListener('click',ev=>{const t=ev.target;if(t.matches&&t.matches('input[type=date],input[type=time],input[type=datetime-local]')){try{t.showPicker()}catch(e){}}});
@@ -1020,12 +1047,13 @@ function sync(){
   stored=raw; ver=null; if(editId&&!S.entries.some(e=>e.id===editId))resetLogForm();
   renderSettings();render();toast('Updated with the changes from another tab');
 }
-addEventListener('storage',e=>{if(e.key===KEY||e.key===null)sync()});
+addEventListener('storage',e=>{if(e.key===KEY||e.key===null)sync();if(e.key===WELCOME_KEY)renderWelcome()});
 addEventListener('focus',sync); document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!$('#asof').value&&document.visibilityState==='visible')tick()},60000);
 
 $('#lDate').value=dstr(Date.now()); $('#wDate').value=dstr(Date.now());
 $('#lWhy').innerHTML=WHY91.map(([k,t])=>'<option value="'+k+'">'+esc(t)+'</option>').join('');
+$('#appVer').textContent=APP_VERSION;
 renderSettings(); route(); render(); banner();
 }
 </script>
