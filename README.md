@@ -36,7 +36,7 @@ The same explanation is on the tool's **About** page, so a copy of the HTML file
 
 ## Getting started
 
-1. Download [Overtime-rest-calculator_2026.html](Overtime-rest-calculator_2026.html) and open it in a current desktop browser. There is nothing to install, and it works offline.
+1. Download [OvertimeRestCalculatorCZ.html](OvertimeRestCalculatorCZ.html) and open it in a current desktop browser. There is nothing to install, and it works offline.
 2. **Create a passphrase.** The tool encrypts your data and backups with it (see [Your data](#your-data)), and you enter it each time you open the tool. It needs at least 20 characters, with an uppercase letter, a lowercase letter, a number and a special character. **A forgotten passphrase cannot be recovered**, so keep it in a password manager. If you used an earlier version, your data is encrypted at this step and the unencrypted copy deleted.
 3. A welcome note on the Dashboard points you to the next steps. It disappears when you hide it or log your first entry.
 4. In **Settings**, enter your regular schedule and add your vacation. The default schedule is Mon–Fri 09:00–17:30 with a 30-minute break. Czech public holidays are already included.
@@ -131,6 +131,7 @@ The law does not limit regular shift plus overtime to 12 h; daily rest and break
 
 - Everything is stored in this browser's local storage, **encrypted**, under the key `otcalc.vault`. Nothing is sent anywhere. Hiding the welcome note is remembered separately under `otcalc.welcomed`, which holds no data and is not part of backups.
 - Data does not move between browsers or computers, and clearing browser data deletes it. Use **Settings → Export backup** regularly.
+- **Moving or renaming the file.** Up to version 2026.12.3 the file was called `Overtime-rest-calculator_2026.html`. Edge and Chrome share storage between all files opened from disk, so the renamed or moved file opens your existing data. Firefox may tie storage to the file's location, so there, export a backup from the old file and restore it in the new one.
 - If the tool is open in several tabs, each takes over the others' changes when you switch to it. Each tab must be unlocked on its own.
 - If the saved data itself cannot be read, the tool starts empty, shows a warning and keeps the old data, still encrypted, under `otcalc.vault.broken`.
 - CSV export comes in two formats: Czech Excel (`;` and `1,5`) and international (`,` and `1.5`). Text that a spreadsheet could run as a formula gets a leading `'`.
