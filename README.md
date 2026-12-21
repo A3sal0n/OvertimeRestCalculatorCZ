@@ -49,7 +49,7 @@ The same explanation is on the tool's **About** page, so a copy of the HTML file
 | Page | What it does |
 | --- | --- |
 | **Dashboard** | Shows the overtime available now, the stop time and the limit that applies. Also has a timeline, shift/week/year totals, a 7-day outlook and a "Check planned overtime" form. Set **Check as of** to evaluate another moment. |
-| **Log hours** | Add, edit, delete, filter and search overtime entries. Each entry shows the rest before it, the total of its shift, problems (red) and notes (amber). |
+| **Log hours** | Add, edit, delete, filter and search overtime entries. Each entry shows the rest before it, the total of its shift, problems (red) and notes (amber). An entry that breaks the daily rest also shows the overtime that would be legal instead: how long you could work from its start, and when the next overtime can start after a full rest. |
 | **Incidents** | Register of incidents with customer, status, closing date and hours worked. |
 | **Weeks** | Regular and overtime hours, longest rest and rule status for each week. |
 | **Settings** | Limits, special protection, regular schedules, days off, backup, restore, CSV export, erase, change passphrase and lock. |
@@ -112,14 +112,14 @@ The law does not limit regular shift plus overtime to 12 h; daily rest and break
 | --- | --- |
 | **Special protection** | *Under 18:* no overtime, 12 h daily and 48 h weekly rest, a break after 4.5 h, shifts of at most 8 h (§245, §79a, §90, §92, §88). *Pregnant:* no overtime (§241(3)). *Part time, or caring for a child under 1:* overtime can be agreed but not ordered (§78(1)(i), §241(3)). |
 | **Check the 30 min break** | On by default. Turn it off only if your work cannot be interrupted and breaks count as working time (§88(1)). |
-| **Shortened rest** | Off by default. Turn it on if your employer shortens rest as §90(2) and §92(4) allow: daily rest to 8 h and weekly rest to 24 h. The next daily rest must then be longer by the missing hours, and two consecutive weekly rests must have at least 70 h together. |
+| **Shortened rest** | Off by default. Turn it on if your employer shortens rest as §90(2) and §92(4) allow: daily rest to 8 h and weekly rest to 24 h. The next daily rest must then be longer by the missing hours, within the 24 h from the start of the next shift: after 8 h of rest, the next shift and its overtime must end within 10 h, leaving 14 h of rest. A long rest afterwards, such as a weekend, does not count. As attendance systems do, every start of overtime also opens a 24 h window: when it holds only a shortened rest, the 24 h right after it need the longer rest too. Two consecutive weekly rests must have at least 70 h together. |
 | **Weekend rest into Monday** | Off by default. Lets a weekend rest continue past Monday 00:00. A rest period is still counted for one week only. |
 
 ## How the calculation works
 
 1. **Build a timeline.** Regular shifts come from the schedule valid on each date, skipping public holidays and days off. A regular break is placed in the middle of its shift. Logged overtime is added, and everything is sorted by start time.
 2. **Group work into shifts.** Work separated by less than the daily rest is one shift. A gap of 11 h or more starts a new shift, and so does a permitted shortened rest. Where a gap could be read either way, the tool uses the reading with the smallest violation, then the least shortening.
-3. **Check each block.** The tool checks overlaps, breaks, regular shift length, your own limits, rest within 24 h of the shift start, and make-up rest after a shortened one. For overtime it also checks weekly rest, the overtime limits, the §91 reason and the incident's status.
+3. **Check each block.** The tool checks overlaps, breaks, regular shift length, your own limits, rest within 24 h of the shift start, and make-up rest after a shortened one: both the longer rest within 24 h of the next shift's start and the gap after that shift. For overtime it also checks weekly rest, the overtime limits, the §91 reason and the incident's status.
 4. **Count hours.** Hours count in the day, week, month and year in which they were worked, so overtime past midnight is split. Weeks run from Monday 00:00 to Monday 00:00.
 5. **Find the stop time.** The tool tries end times from the longest possible down to the minute. It keeps the longest overtime that adds no new problem, with the fewest breaks. The headline names the rule that stops a longer stretch, and the same search runs separately for ordered overtime.
 

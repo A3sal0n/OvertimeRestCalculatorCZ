@@ -346,7 +346,7 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:13px}
 <li><b>Special protection (§78, §241, §245):</b> no overtime under 18 or during pregnancy. With a part-time contract or a child under 1, overtime cannot be ordered, only agreed.</li>
 </ul>
 <h2 style="margin-top:22px">Shortened rest</h2>
-<p>For overtime and some other cases the employer may shorten daily rest to 8 h (§90(2)), in emergencies to 6 h (§90(3)). The next daily rest must then be longer by the missing hours and cannot be shortened again. Weekly rest may drop to 24 h if this and the next weekly rest have at least 70 h together (§92(4)). Turn this on in Settings if your employer uses it, or mark a single entry as emergency work. The calculator checks the make-up rest.</p>
+<p>For overtime and some other cases the employer may shorten daily rest to 8 h (§90(2)), in emergencies to 6 h (§90(3)). The next daily rest must then be longer by the missing hours, within the 24 h from the start of the next shift, and cannot be shortened again. After 8 h of rest, for example, the next shift and its overtime must end within 10 h of its start, so that 14 h of rest remain in those 24 h. A long rest afterwards, such as a weekend, does not make up for it. Like attendance systems, the calculator also opens a 24 h window at every start of overtime: if overtime from 17:30 is followed by only 8 h of rest, the 24 h from 17:30 the next day also need 14 h of rest. Weekly rest may drop to 24 h if this and the next weekly rest have at least 70 h together (§92(4)). Turn this on in Settings if your employer uses it, or mark a single entry as emergency work. The calculator checks the make-up rest.</p>
 <h2 style="margin-top:22px">How a "shift" is found</h2>
 <p>Work separated by less than the daily rest counts as one shift; a gap of 11 h or more starts a new one, and so does a permitted shortened rest. That is why overtime late at night can make the next morning's regular shift illegal — the calculator flags that shift too.</p>
 <h2 style="margin-top:22px">How hours are counted</h2>
@@ -664,7 +664,7 @@ new EUPL version.</pre>
 <script>
 {
 const LEGACY='otcalc.v1', VAULT='otcalc.vault', H=36e5, TOL=1000, EPS=1e-6; // LEGACY: unencrypted data of versions before 2026.12.2
-const APP_VERSION='2026.12.3 (20 December 2026)';
+const APP_VERSION='2026.12.4 (21 December 2026)';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -838,7 +838,7 @@ function analyse(blocks,L,debt0){
       const cut=[k,...opt.filter((_,q)=>q>7||m>>q&1),z], out=[]; let d=debt, bad=0, sum=0, ex=0;
       for(let q=0;q<cut.length-1;q++){
         const at=atoms.slice(cut[q],cut[q+1]), nx=cut[q+1]<z?atoms[cut[q+1]]:after, emer=at.some(x=>x.emer);
-        const s=at[0].s, end=Math.max(...at.map(x=>x.e)), need=L.minRest+d, low=d>0?L.minRest:least(emer||nx.emer);
+        const s=at[0].s, end=Math.max(...at.map(x=>x.e)), need=L.minRest+d, low=d>0?need:least(emer||nx.emer); // after a shortened rest, the longer rest must fall within 24 h of this shift's start
         const got=Math.min(nx.g,24-(end-s)/H), sh={start:s,end,from:at[0].from,to:at[at.length-1].to,hours:0,blocks:[],emer,need,debtIn:d,lim:24-low,got,due:0,lack:0};
         if((end-s)/H>sh.lim+EPS){bad++;ex+=(end-s)/H-sh.lim}
         if(d>0&&nx.g<need-EPS){bad++;ex+=need-nx.g;sh.lack=need-nx.g}
@@ -860,8 +860,22 @@ function analyse(blocks,L,debt0){
     if(r.span>sh.lim+EPS)r.v.push({c:'rest',x:r.span});
     if(i===sh.to&&sh.lack&&R[i+1])R[i+1].v.push({c:'makeup',x:sh.lack,need:sh.need});
   }
-  return {R,shifts};
+  // As attendance systems check it: every start of work, regular or overtime, opens a 24 h window. If the longest rest
+  // in it is a permitted shortened one, the next 24 h need the longer rest (§90(2)). Only rest inside a window counts.
+  const gaps=freeGaps(blocks), wins=[], restIn=(a,z)=>restWithin(gaps,a,z);
+  for(const t of new Set(blocks.map(b=>b.start))){
+    const r1=restIn(t,t+24*H); if(r1>=L.minRest-EPS)continue;
+    if(r1<least(blocks.some(b=>b.emer&&b.start<t+24*H&&b.end>t))-EPS)continue; // not allowed at all: the shift check reports it
+    const a=t+24*H, need=2*L.minRest-r1, x=need-restIn(a,a+24*H); wins.push({a,need});
+    if(x>EPS)for(const r of R){
+      const b=r.b; if(b.start>=a+24*H||b.end<=a||r.v.some(v=>v.c==='makeup')||(Math.abs(r.sh.start-a)<TOL&&r.v.some(v=>v.c==='rest')))continue; // the shift check already reports it
+      const o=r.v.find(v=>v.c==='win'), w={c:'win',x,need,at:a,from:t,got:r1}; if(!o)r.v.push(w);else if(x>o.x+EPS)Object.assign(o,w);
+    }
+  }
+  return {R,shifts,wins};
 }
+/* Longest free time between a and z, in hours. */
+function restWithin(gaps,a,z){let m=0;for(const [s,e] of gaps)if(s<z&&e>a)m=Math.max(m,Math.min(e,z)-Math.max(s,a));return m/H}
 /* Free time between blocks, as [from, to]. */
 function freeGaps(blocks){
   const gaps=[]; let end=-Infinity;
@@ -885,8 +899,8 @@ function weekRest(gaps,ws,L,seed){
   });
 }
 
-function build(extra,at){
-  const L=limits(), st=S.settings, own=S.entries, more=extra||[];
+function build(extra,at,skip){ // skip: id of an entry to leave out
+  const L=limits(), st=S.settings, own=skip?S.entries.filter(e=>e.id!==skip):S.entries, more=extra||[];
   let lo=day0(Date.now()), hi=lo;
   for(const t of [asOf(),at,...own.concat(more).filter(e=>okDate(e.date)).map(e=>ts(e.date))])if(t){lo=Math.min(lo,day0(t));hi=Math.max(hi,day0(t))}
   lo=wk0(addD(lo,-14-7*L.roll)); hi=addD(wk0(addD(hi,63)),7);
@@ -911,7 +925,7 @@ function build(extra,at){
   for(const e of more)if(okDate(e.date)&&+e.hours>0)put(e,ts(e.date,e.time),false,true);
   const order=(x,y)=>x.start-y.start||(x.type==='reg'?-1:1);
   blocks.sort(order);
-  const {R,shifts}=analyse(blocks,L), gaps=freeGaps(blocks), byShift=new Map(analyse(regs,L).R.map(r=>[r.b,new Set(r.v.map(v=>v.c))]));
+  const {R,shifts,wins}=analyse(blocks,L), gaps=freeGaps(blocks), byShift=new Map(analyse(regs,L).R.map(r=>[r.b,new Set(r.v.map(v=>v.c))]));
   const busy=[];
   for(const b of blocks){const l=busy[busy.length-1];if(l&&b.start<=l.e+TOL)l.e=Math.max(l.e,b.end);else busy.push({s:b.start,e:b.end})}
 
@@ -965,13 +979,13 @@ function build(extra,at){
       if(b.ord&&days.length&&!e.why91&&!b.emer)notes.push('Ordered on a '+(days[0].kind==='public holiday'?'public holiday':'day off')+': choose the §91 reason under "Breaks, time off, rest-day reason, emergency"');
     }
     if(r.askBreak)notes.push('Over 6 h of work without a break: add the break you took');
-    if(sh.due&&b===blocks[sh.to])notes.push('Daily rest after this shortened to '+fH(sh.got)+' h; the next one must be at least '+fH(sh.due)+' h');
+    if(sh.due&&b===blocks[sh.to])notes.push('Daily rest after this shortened to '+fH(sh.got)+' h; the next shift must leave at least '+fH(sh.due)+' h rest in the 24 h from its start');
     const seen=new Set(), u=f.filter(x=>!seen.has(x.c)&&seen.add(x.c));
     Object.assign(b,{viol:u,issues:u.map(x=>x.t),codes:u.map(x=>x.c),notes:[...new Set(notes)],overlap:r.overlap,rest:r.rest,shift:sh,shiftHours:r.shiftHours,span:r.span,run:r.run});
     if(b.type==='reg'){const s=byShift.get(b);b.byOT=b.codes.some(c=>!s.has(c));b.bySched=s.size>0}
     const k=weeks.get(wk0(b.start)); if(k&&u.length)k.flags++;
   }
-  return {L,blocks,shifts,busy,gaps,W,weeks,months,years,byId,lo,hi,R,cache:new Map()};
+  return {L,blocks,shifts,wins,busy,gaps,W,weeks,months,years,byId,lo,hi,R,cache:new Map()};
 }
 const monthKey=t=>{const d=new Date(t);return d.getFullYear()*12+d.getMonth()};
 function problem(v,r,L){
@@ -981,6 +995,7 @@ function problem(v,r,L){
     case 'max':return 'Shift reaches '+fH(v.x)+' h of work (your limit: '+L.maxWork+' h)';
     case 'rest':return 'Less than '+fH(24-r.sh.lim)+' h rest in the 24 h from shift start ('+fDT(r.sh.start)+')';
     case 'makeup':return 'Rest before this must be at least '+fH(v.need)+' h to make up for the shortened rest before it';
+    case 'win':return 'Less than '+fH(v.need)+' h rest in the 24 h from '+fDT(v.at)+', to make up for only '+fH(v.got)+' h in the 24 h from '+fDT(v.from);
     case 'break':return 'Over '+L.brkAfter+' h of work without a '+BRK+' min break';
   }
 }
@@ -1036,6 +1051,7 @@ function reason(M,v){
   switch(v.c){
     case 'rest':return fH(24-v.r.sh.lim)+' h rest '+(what?'before '+what:'within 24 h of the shift start ('+fDT(v.r.sh.start)+')');
     case 'makeup':return 'the '+fH(v.need)+' h rest that makes up for a shortened one'+(what?', before '+what:'');
+    case 'win':return 'the '+fH(v.need)+' h rest in the 24 h from '+fDT(v.at)+', which makes up for a shortened one';
     case 'max':return 'your limit of '+L.maxWork+' h of work in one shift'+(what?', including '+what:'');
     case 'break':return 'the '+BRK+' min break needed after '+L.brkAfter+' h of work';
     case 'overlap':return 'the start of '+(what||'your next work');
@@ -1079,7 +1095,7 @@ function beforeShift(M,sh,from){
 /* Shortened rests that rec would use, as sentences. */
 function usesShort(M,rec){
   const loc=local(M,rec.start), t=trial(M,loc,rec), out=[], due=new Set([...loc.by.values()].map(r=>r.sh.due&&r.sh.end+'/'+r.sh.due));
-  for(const r of t.R)if(r.sh.due&&!due.has(r.sh.end+'/'+r.sh.due)){due.add(r.sh.end+'/'+r.sh.due);out.push('This shortens the daily rest after '+fDT(r.sh.end)+' to '+fH(r.sh.got)+' h; the rest after the next shift must then be at least '+fH(r.sh.due)+' h.')}
+  for(const r of t.R)if(r.sh.due&&!due.has(r.sh.end+'/'+r.sh.due)){due.add(r.sh.end+'/'+r.sh.due);out.push('This shortens the daily rest after '+fDT(r.sh.end)+' to '+fH(r.sh.got)+' h; the next shift must then leave at least '+fH(r.sh.due)+' h rest in the 24 h from its start.')}
   t.rests.forEach((x,i)=>{if(x.short&&!loc.rests[i].short)out.push('This shortens the weekly rest to '+fH(x.len)+' h; the next week then needs '+fH(2*M.L.minWeekRest-x.len)+' h.')});
   return out.join(' ');
 }
@@ -1088,8 +1104,15 @@ function evaluate(M,T){
   const L=M.L, {blocks,busy}=M;
   let eff=T; for(const x of busy){if(x.s<=eff+TOL&&x.e>eff+TOL)eff=x.e}
   let last=null; for(const b of blocks){if(b.end<=eff+TOL&&(!last||b.end>last.end))last=b}
-  const lastEnd=last?last.end:-Infinity, restSo=last?(eff-lastEnd)/H:Infinity, need=last?last.shift.need:L.minRest;
-  const restDone=restSo>=need-EPS, restAt=last?lastEnd+need*H:eff;
+  const lastEnd=last?last.end:-Infinity, restSo=last?(eff-lastEnd)/H:Infinity;
+  let restAt=last?lastEnd+last.shift.need*H:eff;
+  // a new shift that would start inside a make-up window must leave that window its longer rest
+  if(last)for(let pass=0,moved=true;moved&&pass<5;pass++){moved=false;for(const w of M.wins){
+    const z=w.a+24*H, s=Math.max(lastEnd,w.a)+w.need*H;
+    if(restAt<w.a-TOL||restAt>=z-TOL||restAt>=s-TOL||s>z+TOL||restWithin(M.gaps,w.a,Math.min(lastEnd,z))>=w.need-EPS)continue;
+    restAt=s;moved=true;
+  }}
+  const need=last?(restAt-lastEnd)/H:L.minRest, restDone=restSo>=need-EPS;
   const cur=restDone?null:last.shift, sStart=cur?cur.start:eff;
   const worked=cur?cur.blocks.filter(b=>b.end<=eff+TOL).reduce((a,b)=>a+b.hours,0):0;
   const next=blocks.find(b=>b.start>eff+TOL)||null, same=!!(next&&cur&&next.shift===cur);
@@ -1104,6 +1127,19 @@ function evaluate(M,T){
     pre,conflict:!!(next&&next.rule),W:wk0(eff),wk:M.weeks.get(wk0(eff))};
 }
 
+/* For a logged entry that breaks the daily rest: the overtime that would be legal without it, as sentences.
+   Counted from the entry's start, and from the end of the full daily rest if you stopped work before the entry. */
+function legalAlt(e,b){
+  const M0=build(null,b.start,e.id), ord=e.basis!=='Agreed', R=evaluate(M0,b.start), out=[];
+  const pick=x=>ord?{h:x.ordHours,end:x.ordEnd,n:x.ordN,why:x.ordWhy}:{h:x.hours,end:x.end,n:x.n,why:x.why}, now=pick(R), kind=ord?'ordered overtime':'overtime';
+  out.push(now.h>0.01?'Legal instead: up to '+fH(now.h)+' h from '+fDT(R.eff)+' (stop by '+tOn(now.end,day0(R.eff))+(now.n?', incl. '+now.n*BRK+' min break':'')+')'
+    :'No '+kind+' is legal from '+fDT(R.eff)+' (limited by '+now.why+')');
+  if(!R.restDone){
+    const R2=evaluate(M0,R.restAt), x=pick(R2);
+    out.push('Next start after the full '+fH(R.need)+' h rest from '+tOn(R.lastEnd,day0(R.eff))+': '+fDT(R2.eff)+(x.h>0.01?' (up to '+fH(x.h)+' h)':', but no '+kind+' is legal then (limited by '+x.why+')'));
+  }
+  return out.join('. ')+'.';
+}
 /* Problems a planned entry would have itself or cause for work that is already there. */
 function checkPlan(rec,M0){
   const M1=build([rec]), L=M1.L, b=M1.byId[rec.id], own=new Set(b.codes), mine=new Set(b.parts.map(p=>p.k));
@@ -1248,12 +1284,14 @@ function fillIncSelects(){
   $('#fInc').innerHTML='<option value="">All incidents</option>'+S.incidents.map(i=>'<option value="'+esc(i.code)+'">'+esc(i.code)+'</option>').join('');
   if([...$('#fInc').options].some(o=>o.value===f))$('#fInc').value=f;
 }
+const ALTS=10; // problem entries, newest first, that show the legal alternative without a click
 function renderLog(M){
   const fi=$('#fInc').value, q=$('#fTxt').value.trim().toLowerCase();
   const list=S.entries.filter(e=>(!fi||e.inc===fi)&&(!q||(e.inc+' '+incName(e.inc)+' '+(e.notes||'')).toLowerCase().includes(q)))
     .map(e=>({e,b:M.byId[e.id]})).sort((x,y)=>(y.b?y.b.start:0)-(x.b?x.b.start:0));
+  let alts=0; // legalAlt takes some time: older entries get a button instead
   $('#logT tbody').innerHTML=list.map(({e,b})=>{
-    const st=b?(b.issues.length?'<span class="bad st">⚠ '+esc(b.issues.join('. '))+'</span>':'<span class="ok st">OK</span>')+(b.assumed?' <span class="amb st">Start assumed: add it to be sure.</span>':'')+(b.notes.length?' <span class="amb st">'+esc(b.notes.join('. '))+'.</span>':''):'<span class="bad st">Invalid</span>';
+    const st=b?(b.issues.length?'<span class="bad st">⚠ '+esc(b.issues.join('. '))+'</span>':'<span class="ok st">OK</span>')+(b.assumed?' <span class="amb st">Start assumed: add it to be sure.</span>':'')+(b.notes.length?' <span class="amb st">'+esc(b.notes.join('. '))+'.</span>':'')+(b.codes.some(c=>c==='rest'||c==='makeup'||c==='win')?' '+(alts++<ALTS?'<span class="st">'+esc(legalAlt(e,b))+'</span>':'<button class="link st" data-alt="'+esc(e.id)+'" type="button">When would overtime be legal?</button>'):''):'<span class="bad st">Invalid</span>';
     return '<tr'+(e.id===editId?' class="edit"':'')+'><td>'+(b?fDT(b.start):esc(e.date))+'</td><td>'+esc(e.inc)+(incName(e.inc)?'<br><span class="muted">'+esc(incName(e.inc))+'</span>':'')+(e.notes?'<br><span class="muted">'+esc(e.notes)+'</span>':'')+'</td><td class="n">'+fH(+e.hours)+(e.brk?'<br><span class="muted">+'+e.brk+' min break</span>':'')+(e.comp?'<br><span class="muted">'+fH(e.comp)+' h off</span>':'')+'</td><td>'+esc(e.basis)+(e.emer?'<br><span class="muted">emergency</span>':'')+(e.why91?'<br><span class="muted">§91'+esc(WHY91.find(w=>w[0]===e.why91)[1].split(' ')[0])+'</span>':'')+'</td><td>'+(b?fDT(b.end):'')+'</td><td class="n">'+(b?(b.rest===Infinity?'—':fH(b.rest)):'')+'</td><td class="n">'+(b?fH(b.shift.hours):'')+'</td><td>'+st+'</td><td><button class="link" data-ed="'+esc(e.id)+'" type="button">Edit</button><button class="link" data-del="'+esc(e.id)+'" type="button">Delete</button></td></tr>';
   }).join('')||'<tr><td colspan="9" class="muted">No overtime logged yet. Add your first entry above.</td></tr>';
 }
@@ -1294,7 +1332,8 @@ $('#lf').addEventListener('submit',ev=>{
 });
 $('#lCancel').addEventListener('click',()=>{resetLogForm();render()});
 $('#logT').addEventListener('click',ev=>{
-  const ed=ev.target.dataset.ed, de=ev.target.dataset.del;
+  const ed=ev.target.dataset.ed, de=ev.target.dataset.del, al=ev.target.dataset.alt;
+  if(al){const e=S.entries.find(x=>x.id===al), b=e&&build().byId[al]; if(b){const s=document.createElement('span');s.className='st';s.textContent=legalAlt(e,b);ev.target.replaceWith(s)}}
   if(ed){
     const e=S.entries.find(x=>x.id===ed); if(!editId)draft=readForm(); editId=ed;
     fillForm({lInc:e.inc,lDate:e.date,lTime:e.time||'',lHours:e.hours,lBasis:e.basis,lNotes:e.notes||'',lBrk:e.brk??'',lComp:e.comp||'',lWhy:e.why91||'',lEmer:!!e.emer});
